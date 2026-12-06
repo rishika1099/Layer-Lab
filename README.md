@@ -16,7 +16,7 @@ to class at 9, sit in class until 1, wait for the bus"), and Layer Lab:
 fictional, AI-generated person), ask for an outfit, then click "See it on me".
 
 **Share your closet:** ask for an outfit "for me and my roommate" to plan for a second person who
-shares the same physical clothes — Layer Lab won't double-book a top, pair of pants or dress
+shares the same physical clothes: Layer Lab won't double-book a top, pair of pants or dress
 someone else already has on (coats and shoes stay shareable), and automatically avoids suggesting
 the exact same thing to both of you. Own more than one of an item (e.g. 2 pairs of socks)? The
 closet tracks partial laundry per unit, not the whole item at once. Plan more than one day in a
@@ -31,6 +31,24 @@ skip straight to the chat with "or try it with a demo closet".
 
 IEOR 4570 Project 1. Team: Rishika, Shreya, Kshamaa.
 
+## Who built what
+
+- **Rishika** ([rishika1099](https://github.com/rishika1099)): project setup and agent harness; the
+  warmth model (`plan_day_warmth`, clo math, indoor vs outdoor, NYC heat-law temperatures); the
+  outfit builder's ranking (warmth, rain, wind, occasion, variety across the three options);
+  forecast and weather-alert tools; comfort feedback; photo scanning (`scan_garment`) and
+  onboarding; `try_on_outfit` and the sample model; **the whole frontend**: the bedroom-window
+  intro, live weather sky, glass panels, anime.js motion, closet sections with swipe-to-laundry,
+  the 3D layer view, mobile layout; the 56-piece demo closet and its photos; Cloud Run deploy with
+  continuous deploy and IAP; tests, evals and the architecture diagram.
+- **Shreya** ([shreyashetty2](https://github.com/shreyashetty2)): automatic laundry by wear limit;
+  multi-person closet sharing; owned quantity and partial laundry; day tags and the multi-day
+  "Your layers" panel; `suggest_wardrobe_gaps`, `plan_laundry` and `wardrobe_stats`; date
+  anchoring, many bug fixes, and testing of photo scanning; the rubric checklist and extra sample
+  queries.
+- **Kshamaa** ([KshamaaS](https://github.com/KshamaaS)): `style_check` and `style_score`, the
+  color, shape, pattern and occasion rules that the outfit builder uses.
+
 **Live app:** https://layer-lab.cloud.run (sign in with a Columbia account). Same app, original address: https://layer-lab-635182820659.us-east1.run.app
 
 ![Layer Lab architecture: the browser posts to FastAPI on Cloud Run; the agent loop sends the conversation to Gemini and runs the tools it asks for, which use session state, clothing warmth tables, Open-Meteo and the National Weather Service](docs/architecture.svg)
@@ -41,7 +59,7 @@ A demo closet of 56 pieces is loaded in every new session, so all seven of these
 uploading anything. Each piece has an AI-generated product-style photo (an illustration of the
 demo data, not a real product), and the closet is grouped into sections: tops, knits and layers,
 coats and jackets, bottoms, dresses, shoes, extras. The expected tool calls under each query are
-there so graders can tell at a glance whether the agent did the right thing — the page itself
+there so graders can tell at a glance whether the agent did the right thing; the page itself
 shows the same calls, with names/args/results, above every answer.
 
 1. `I walk 20 minutes to class at 9am, sit in class until 1, then wait 10 minutes for the bus. What should I wear?`
@@ -52,8 +70,8 @@ shows the same calls, with names/args/results, above every answer.
    Expected: `update_wardrobe` → `plan_day_warmth` → `build_outfit` (occasion `interview`, no jeans in the outfit).
 4. `My sister and I share the same closet and have the exact same schedule. I run super warm but she runs very cold. For both today and tomorrow: we walk 15 minutes to class at 8:30am, sit indoors for about 4 hours, then walk 5 minutes to bus stop and then back home from bus. What should each of us wear?`
    Expected: `set_cold_sensitivity` (for you), then `plan_day_warmth` and `build_outfit` once per day and
-   person — up to 4 of each for 2 days × 2 people, each with its own forecast and outfit since your
-   sensitivities differ — and `update_wardrobe` once each day/person's outfit is settled. Exercises
+   person (up to 4 of each for 2 days × 2 people, each with its own forecast and outfit since your
+   sensitivities differ), and `update_wardrobe` once each day/person's outfit is settled. Exercises
    multi-person sharing, differing cold sensitivity, the two-day "Your layers" panel, and the
    closet's day/person tags together.
 5. `I'm walking 20 minutes to class at 9am in heavy rain, is my closet actually ready for this kind of weather?`
@@ -67,14 +85,14 @@ shows the same calls, with names/args/results, above every answer.
 
 | Tool | Owner | What it does |
 |---|---|---|
-| `get_forecast_window` | shared | Hour-by-hour forecast for part of a day (Open-Meteo, external API) |
-| `get_weather_alerts` | shared | Active National Weather Service alerts, e.g. Wind Chill Advisory (external API, US only) |
+| `get_forecast_window` | Rishika | Hour-by-hour forecast for part of a day (Open-Meteo, external API) |
+| `get_weather_alerts` | Rishika | Active National Weather Service alerts, e.g. Wind Chill Advisory (external API, US only) |
 | `plan_day_warmth` | Rishika, Shreya | Clothing warmth needed per segment of the day, indoor vs outdoor, with a layering plan and any active alerts (Shreya added the `cold_sensitivity` override, for planning a second person sharing the closet) |
 | `set_cold_sensitivity` | Rishika | Remembers whether the user runs cold, average or warm |
 | `record_comfort_feedback` | Rishika | Learns from how an outfit felt ("I was freezing"): nudges future plans 0.1 clo warmer or cooler, up to 0.3 |
 | `build_outfit` | Rishika, Shreya | Ranks outfits from the closet against the plan (warmth, rain, wind, occasion, laundry); Shreya added the shared-closet `for_whom` filter so one person's current pick isn't offered to another |
 | `list_wardrobe` / `update_wardrobe` | Rishika, Shreya | Shows the closet; marks items worn, clean or in the laundry. Shreya added automatic laundry at each item's wear limit (per garment type in `garments.csv`), multi-person `worn_by` claiming, owned quantity with partial laundry, and `worn_for` day tags |
-| `scan_garment` | Shreya | Adds clothes from a photo with Gemini vision, reading the care label for the exact fiber mix; every field is validated against fixed lists. Sample photos: `data/demo_photos/` |
+| `scan_garment` | Rishika (reviewed and tested by Shreya) | Adds clothes from a photo with Gemini vision, reading the care label for the exact fiber mix; every field is validated against fixed lists. Sample photos: `data/demo_photos/` |
 | `style_check` | Kshamaa | Scores whether an outfit goes together: color, shape, pattern, occasion |
 | `try_on_outfit` | Rishika | Shows the user wearing the outfit: one generated image from their photo, their garment photos and the outfit list (Gemini image model on Vertex AI) |
 | `suggest_wardrobe_gaps` | Shreya | Flags closet coverage gaps against the current plan: a missing waterproof or windproof coat, no shoes at all, or not enough warmth available even stacking every layer. Reasons about what's missing, not just what to pick |

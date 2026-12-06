@@ -45,9 +45,11 @@ Due **Wed Oct 7, 11:59pm**. Team: Rishika (rishika1099), Shreya (shreyashetty2),
 ## Who owns what
 Each person owns one **original tool** (the course requires one per team member).
 
-### Rishika: warmth + deployment
+### Rishika: warmth, frontend + deployment
 - **Original tool:** `plan_day_warmth` (`tools/warmth.py`). Built; verify values against the CBE Thermal Comfort Tool and tune the system prompt with real chats.
 - Deploy to Cloud Run with continuous deploy and Columbia-only IAP, early, so every push is tested live.
+- Frontend: bedroom-window intro, live weather sky, glass panels, anime.js motion, closet sections, swipe-to-laundry, 3D layer view, mobile layout.
+- Photo scanning (`scan_garment`) and onboarding, the demo closet and its photos.
 - Bonus: `record_comfort_feedback` (adjusts `session.comfort_offset`), `try_on_outfit` (`tools/tryon.py`).
 - Final: `submission.json` with everyone's UNI, README sample queries tested on the deployed URL.
 
@@ -68,9 +70,8 @@ Each person owns one **original tool** (the course requires one per team member)
   which categories are running low on clean units, and lifetime wear stats.
 - Sample garment and care-label photos in `data/demo_photos/` so graders can test scanning.
 
-### Kshamaa: style + design
+### Kshamaa: style
 - **Original tool:** `style_check` and `style_score` (`tools/style.py`): explainable rules for color harmony, shape balance (e.g. maxi skirt + fitted top), one bold pattern, occasion. `build_outfit` already calls `style_score`, so outfits improve automatically once it returns scores.
-- Frontend polish following `DESIGN.md`: weather-reactive header, a style score in the outfit card, mobile check, dark mode check.
 - Last day: launch video with [/brag](https://github.com/latent-spaces/brag) for the README.
 
 ## Timeline
