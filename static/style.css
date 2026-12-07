@@ -316,39 +316,6 @@ body.in-setup #composer { display: none; }
 
 .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 
-.thermostat {
-    position: relative;
-    display: flex;
-    background: var(--glass);
-    backdrop-filter: blur(16px) saturate(1.3);
-    -webkit-backdrop-filter: blur(16px) saturate(1.3);
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 4px;
-}
-.thermostat .thumb {
-    position: absolute;
-    top: 4px;
-    bottom: 4px;
-    left: 0;
-    width: 0;
-    border-radius: 999px;
-    background: var(--ink);
-}
-.thermostat button {
-    position: relative;
-    border: 0;
-    background: transparent;
-    padding: 7px 15px;
-    border-radius: 999px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--muted);
-    transition: color 0.25s;
-}
-.thermostat button[aria-checked="true"] { color: #ffffff; }
-[data-theme="dark"] .thermostat button[aria-checked="true"] { color: #0b1424; }
-
 .ghost {
     border: 1px solid var(--line-strong);
     background: var(--glass);
@@ -1083,9 +1050,7 @@ body.in-setup #composer { display: none; }
 @media (max-width: 960px) {
     .topbar { padding: 16px; }
     .controls { width: 100%; flex-wrap: wrap; }
-    .thermostat { flex: 1 1 100%; justify-content: space-between; }
     .controls .ghost { flex: 1; text-align: center; }
-    .thermostat button { padding: 7px 10px; white-space: nowrap; }
     .ghost { white-space: nowrap; }
     .flex-carousel { height: 132px; gap: 8px; }
     .d-row { grid-template-columns: 1fr; }
@@ -1101,7 +1066,6 @@ body.in-setup #composer { display: none; }
 @media (max-width: 520px) {
     .topbar { padding: 14px 12px 12px; gap: 12px; }
     .word { font-size: 23px; }
-    .thermostat button { padding: 7px 6px; font-size: 12px; flex: 1; }
     .ghost { padding: 8px 12px; font-size: 12px; }
     .layout { padding: 0 12px 12px; gap: 14px; }
     .panels { gap: 14px; }
@@ -1266,7 +1230,7 @@ body.in-setup #composer { display: none; }
     -webkit-backdrop-filter: blur(16px);
     border-top: 1px solid var(--line);
 }
-.about-foot .linkish { cursor: pointer; }
+.about-foot .ghost { cursor: pointer; font-size: 13px; color: var(--ink); }
 .about-colors > .linkish { align-self: flex-start; padding: 0; cursor: pointer; }
 .about-fine { font-size: 11.5px !important; }
 .about-foot .primary { margin-left: 0; }

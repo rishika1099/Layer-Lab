@@ -49,6 +49,42 @@ skip straight to the chat with "or try it with a demo closet".
 
 IEOR 4570 Project 1. Team: Rishika, Shreya, Kshamaa.
 
+## New in December 2026
+
+Screenshots from the demo closet and the built-in sample photo (a fictional, AI-generated person).
+
+### About you
+
+Opens as soon as the app does (once, and "Skip, not for me" closes it); the **About you** button in
+the top bar reopens it. It replaced the old "I run cold / Average / I run warm" switch, which is now
+its first question. Answers stay in the browser and are sent again if the server session restarts.
+
+![About you opens with the app: how cold you run, then your colors](docs/screenshots/about-you.png)
+
+| Your colors | Looks you love |
+|---|---|
+| ![Three color checks give a warm, neutral or cool read you can change, plus an optional low-confidence guess from your photo](docs/screenshots/about-colors.png) | ![Pick looks you love; "What would look good on me?" ticks the ones that would suit you](docs/screenshots/about-looks.png) |
+
+Everything here is a soft nudge (the weather, the occasion and a vibe you name come first), and it
+is always framed as what would look good on you: the page never describes your body.
+
+### Dress for the place, finished with accessories
+
+`place_vibe` looks up the restaurant, then the outfit leans to its dress code, picks jewelry in your
+metal, and adds a bag and belt. The last line comes from About you.
+
+![Le Bernardin: a classic look with gold jewelry, a crossbody and a belt, and a note that the oatmeal knit suits your warm coloring](docs/screenshots/place-vibe.png)
+
+### What goes with this?
+
+![pair_with builds the best look around the brown pleated maxi skirt and shows it as closet photos](docs/screenshots/pair-with.png)
+
+### Shop for what's missing, then see it on you
+
+| Product cards | See it on me |
+|---|---|
+| ![shop_for: ankle boots under $90 in size 8, each scored against your pieces, with See it on me and Find it](docs/screenshots/shop-for.png) | ![The boots tried on with the whole look they were found for](docs/screenshots/see-it-on-me.png) |
+
 ## Who built what
 
 - **Rishika** ([rishika1099](https://github.com/rishika1099)): project setup and agent harness; the
@@ -68,11 +104,13 @@ IEOR 4570 Project 1. Team: Rishika, Shreya, Kshamaa.
   - Jewelry, bags and belts (`tools/accessorize.py`): 12 new demo pieces and photos, and every
     outfit finished to suit the occasion.
   - Your photo's background swapped for plain white before try-on.
-  - **See it on me** on every product card: try a piece on before buying, in the look it was
-    found for (`try_on_outfit` with `product_ids`).
-  - **About you** (`tools/profile.py`, `set_about_me`): a short questionnaire before the first
-    suggestion (how cold you run, three color checks, hair vs skin contrast, go-to vibe, size and
-    budget), plus an optional low-confidence guess from your photo that you can change.
+  - **See it on me** on every product card: try a piece on before buying, in a whole outfit
+    built around what it goes with (`try_on_outfit` with `product_ids`), so the preview never
+    has to invent the rest.
+  - **About you** (`tools/profile.py`, `set_about_me`): a short questionnaire that opens with the
+    app (how cold you run, three color checks, hair vs skin contrast, go-to vibe, size and
+    budget), plus an optional low-confidence guess from your photo that you can change. It
+    replaced the top-bar cold switch, and the same profile can be set from chat.
   - **Looks you love** in About you: waist-defining looks, long and sleek lines, flowy skirts
     and wide-leg pants, eye-catching tops. Each adds one classic rule to outfit ranking, and the
     reason is always about why it looks good on you ("the black leather belt gives the look a
@@ -80,6 +118,9 @@ IEOR 4570 Project 1. Team: Rishika, Shreya, Kshamaa.
     browser, plus a Gemini read) only to tick looks that would suit you: the page never describes
     your body, and nothing uses body-type labels or words like balance, hide or flatter.
   - Fixed continuous deploy after the repo rename, and pinned Python 3.13 for the build.
+  - Tests for all of the above (`tests/test_shopping.py`, `tests/test_accessories.py`,
+    `tests/test_profile.py`, product try-on in `tests/test_tryon.py`), new live eval cases, and
+    the screenshots in this README.
 - **Shreya** ([shreyashetty2](https://github.com/shreyashetty2)): automatic laundry by wear limit;
   multi-person closet sharing; owned quantity and partial laundry; day tags and the multi-day
   "Your layers" panel; `suggest_wardrobe_gaps`, `plan_laundry` and `wardrobe_stats`; date
@@ -195,7 +236,7 @@ The animated sky ports the WebGL shader from [Originkit](https://www.originkit.d
 The full plan, mapped to the grading rubric with the latest live results, is in [TESTING.md](TESTING.md).
 
 - `uv run pytest`: offline checks of the warmth model (including the ISO 7730 PMV reference values) and the outfit builder.
-- `uv run python evals/tool_calls.py`: 18 real prompts through the agent, checking it calls the right tools in the right order (needs Gemini credentials).
+- `uv run python evals/tool_calls.py`: 20 real prompts through the agent, checking it calls the right tools in the right order (needs Gemini credentials).
 
 ## Security
 
@@ -225,7 +266,7 @@ data/               garment clo values, wear limits, fiber behavior, demo closet
 static/closet/      demo closet photos (AI-generated; see SOURCE.md)
 static/             frontend: index.html, style.css, app.js (anime.js), sky.js (live weather sky)
 tests/, evals/      offline unit tests; tool-selection checks against the real model
-docs/               architecture diagram
+docs/               architecture diagram, README screenshots
 PROPOSAL.md         plan, features and who owns what
 DESIGN.md           visual direction and inspiration
 ```

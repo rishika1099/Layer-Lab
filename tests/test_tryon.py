@@ -113,3 +113,17 @@ def test_try_on_a_shop_product_with_the_look_it_was_found_for(fake_model, monkey
     # By name works too; an unknown product is an actionable error.
     assert "error" not in json.loads(run_tool("try_on_outfit", {"product_ids": ["chelsea boot"]}, session))
     assert "shop_for" in json.loads(run_tool("try_on_outfit", {"product_ids": ["shop-zzzzzz"]}, session))["error"]
+
+
+def test_a_product_found_for_one_piece_is_tried_on_with_a_whole_outfit(monkeypatch):
+    from tools import shopping
+    from tools.catalog import slot
+
+    boot = {"brand": "Acme", "name": "Chelsea Boot", "store": "DSW", "price_usd": 59.99, "color_hex": "#6B4226",
+            "garment_type": "boots", "formality": 2}
+    monkeypatch.setattr(shopping, "_search", lambda *a, **k: ([boot], ["dsw.com"]))
+    _, session = session_with_person()
+    found = json.loads(run_tool("shop_for", {"looking_for": "ankle boots", "goes_with": ["Brown pleated maxi skirt"]}, session))
+    wear = session.shop_products[found["products"][0]["id"]]["wear_with"]
+    slots = {slot(session.wardrobe[i]) for i in wear}
+    assert wear[0] == "skirt-maxi" and "base_top" in slots  # never a skirt alone

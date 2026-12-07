@@ -184,6 +184,21 @@ def piece_vibe(item: dict, vibe: str) -> float:
     return round(piece_fit(item, vibe) * 0.5, 2)
 
 
+def _complete_look(session, pieces: list[dict], occasion: str, vibe: str | None) -> list[str]:
+    """The pieces a product goes with, filled out to a whole outfit (a skirt alone would make the
+    try-on preview invent a top), by the same greedy pairing pair_with uses."""
+    ids = [i["id"] for i in pieces if i.get("id")]
+    if not pieces or not pieces[0].get("id"):
+        return ids
+    anchor = pieces[0]
+    targets = [t for t in PAIR_SLOTS.get(slot(anchor), []) if t not in FINISHING]
+    pool = [i for i in session.wardrobe.values() if _available(i) and i["id"] not in ids and slot(i) not in FINISHING]
+    have = {slot(i) for i in pieces}
+    pool = [i for i in pool if slot(i) not in have]
+    look = _build_look(anchor, slot(anchor), targets, pool + pieces[1:], occasion, vibe, session.profile)
+    return list(dict.fromkeys(ids + [i["id"] for i in look if i.get("id")]))
+
+
 def _build_look(anchor: dict, anchor_slot: str, targets: list[str], pool: list[dict], occasion: str,
                 vibe: str | None = None, profile: dict | None = None) -> list[dict]:
     """Greedy: add the best piece for each slot; optional layers only if they keep the score up."""
@@ -381,7 +396,7 @@ def shop_for(session, looking_for: str, goes_with: list[str] | None = None, budg
     elif not goes_with and session.last_outfit:
         wear_with = list(session.last_outfit)
     else:
-        wear_with = [i["id"] for i in pieces if i.get("id")]
+        wear_with = _complete_look(session, pieces, occasion, vibe)
     for p in products:
         p["id"] = f"shop-{secrets.token_hex(3)}"
         session.shop_products[p["id"]] = {**p, "wear_with": wear_with}

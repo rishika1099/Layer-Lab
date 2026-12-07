@@ -396,21 +396,10 @@ async function refresh() {
     return data;
 }
 
-let thumbPlaced = false;
+// How cold the user runs is set in About you; kept here so the form opens on the current value.
+let coldLevel = "average";
 function renderSensitivity(level) {
-    const buttons = [...document.querySelectorAll(".thermostat button")];
-    buttons.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.level === level)));
-    const active = buttons.find((b) => b.dataset.level === level);
-    const thumb = $(".thermostat .thumb");
-    if (!active) return;
-    const to = { translateX: active.offsetLeft, width: active.offsetWidth };
-    if (A && thumbPlaced) {
-        safeAnimate(thumb, { ...to, duration: 650, ease: "outElastic(1, .7)" });
-    } else {
-        thumb.style.transform = `translateX(${to.translateX}px)`;
-        thumb.style.width = `${to.width}px`;
-    }
-    thumbPlaced = true;
+    if (level) coldLevel = level;
 }
 
 // The closet in sections, with tabs to jump to one.
@@ -1527,18 +1516,6 @@ inputEl.addEventListener("keydown", (e) => {
         sendMessage(inputEl.value);
     }
 });
-document.querySelectorAll(".thermostat button").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-        renderSensitivity(btn.dataset.level);
-        const a = savedAbout();
-        if (a) store(ABOUT_KEY, JSON.stringify({ ...a, cold_sensitivity: btn.dataset.level }));
-        await fetch("/profile", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ session_id: sessionId, cold_sensitivity: btn.dataset.level }),
-        });
-    });
-});
 document.querySelector(".wordmark").addEventListener("click", (e) => {
     // The logo returns to the bedroom-window intro, not just a reload into the same view.
     // Unlike "New session" this keeps the closet and chat history: it only re-shows the portal.
@@ -1560,10 +1537,6 @@ $("#new-person").addEventListener("click", (e) => {
     window.open(e.currentTarget.href, "_blank", "noopener,width=480,height=860");
 });
 document.querySelectorAll(".spot").forEach((el) => attachSpotlight(el));
-window.addEventListener("resize", () => {
-    const active = document.querySelector('.thermostat button[aria-checked="true"]');
-    if (active) { thumbPlaced = false; renderSensitivity(active.dataset.level); }
-});
 
 // ---------- Step 1: build your digital closet ----------
 
@@ -1666,6 +1639,8 @@ function enterApp(view) {
     view === "setup" ? showSetup() : showChat();
     if (A) safeAnimate(".topbar, .chat, .panels .panel", { opacity: { from: 0 }, translateY: { from: 40 }, scale: { from: 0.98 },
         duration: 1000, delay: A.stagger(90), ease: "outExpo" });
+    // About you opens as soon as the app does, the first time (skippable); the button reopens it.
+    if (!savedAbout() && !load("layerlab-about-seen")) setTimeout(() => { if (!$("#about").open) openAbout(); }, A ? 900 : 0);
 }
 
 function runPortal(setupDone) {
@@ -1790,7 +1765,7 @@ function renderRead() {
 
 function fillAbout(a) {
     a = a || {};
-    setRadio("cold", a.cold_sensitivity || document.querySelector('.thermostat button[aria-checked="true"]')?.dataset.level || "average");
+    setRadio("cold", a.cold_sensitivity || coldLevel);
     for (const q of Object.keys(QUIZ)) setRadio(q, a.answers?.[q]);
     undertoneSource = a.undertone_source && a.undertone_source !== "quiz" ? a.undertone_source : "quiz";
     setRadio("undertone", undertoneSource === "quiz" ? null : a.undertone);
@@ -1800,6 +1775,7 @@ function fillAbout(a) {
     $("#about-shape").hidden = true;
     $("#about-proportions").hidden = !personPhotoId;
     $(".about-fine").hidden = !personPhotoId;
+    document.querySelectorAll(".about-photo-hint").forEach((p) => { p.hidden = !!personPhotoId; });
     const f = aboutForm();
     f.size.value = a.size || "";
     f.budget_max.value = a.budget_max || "";
@@ -1956,9 +1932,5 @@ $("#about-guess").addEventListener("click", async (e) => {
     if (about && p.undertone === "unknown" && p.contrast === "unknown" && !p.vibe && !(p.goals || []).length && !Object.keys(p.answers || {}).length) {
         if (await sendAbout(about).catch(() => false)) data = await refresh();
     }
-    document.fonts.ready.then(() => {
-        const active = document.querySelector('.thermostat button[aria-checked="true"]');
-        if (active) { thumbPlaced = false; renderSensitivity(active.dataset.level); }
-    });
     runPortal(data.setup_done);
 })();

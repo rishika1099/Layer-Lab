@@ -72,12 +72,6 @@
             <span class="word">Layer<em>Lab</em></span>
         </a>
         <div class="controls">
-            <div class="thermostat" role="radiogroup" aria-label="How quickly you feel cold">
-                <span class="thumb" aria-hidden="true"></span>
-                <button role="radio" data-level="runs_cold">I run cold</button>
-                <button role="radio" data-level="average">Average</button>
-                <button role="radio" data-level="runs_warm">I run warm</button>
-            </div>
             <button id="about-btn" class="ghost" type="button">About you</button>
             <button id="new-day" class="ghost">New session</button>
             <a id="new-person" class="ghost" href="/?fresh=1" target="_blank" rel="noopener">Start Session for Others</a>
@@ -197,7 +191,7 @@
             <header class="about-head">
                 <p class="about-eyebrow">About you · about 30 seconds</p>
                 <h2 id="about-title">Tune the suggestions to you</h2>
-                <p class="meta">Every answer is optional, stays in this browser, and you can change it anytime from About you.</p>
+                <p class="meta">So suggestions fit you from the start. Every answer is optional, stays in this browser, and you can change it anytime from the About you button. Not for you? Skip it.</p>
             </header>
 
             <fieldset>
@@ -244,6 +238,7 @@
                         <label class="pick"><input type="radio" name="undertone" value="cool" /><span>Cool</span></label>
                     </div>
                     <button type="button" id="about-guess" class="linkish">Or guess from my photo</button>
+                    <p class="meta about-photo-hint">Add your photo under Your layers, then reopen About you to get a guess from it.</p>
                     <p id="about-guess-note" class="meta" aria-live="polite"></p>
                 </div>
                 <fieldset>
@@ -269,6 +264,7 @@
                     <p id="about-shape-text" aria-live="polite"></p>
                 </div>
                 <button type="button" id="about-proportions" class="linkish">What would look good on me?</button>
+                <p class="meta about-photo-hint">Add your photo under Your layers, then reopen About you for suggestions from it.</p>
                 <p class="meta about-fine">Uses your photo (pose points found in this browser with MediaPipe, plus Gemini) to tick looks that would suit you. Nothing is saved until you press Save.</p>
             </section>
 
@@ -295,7 +291,7 @@
             </fieldset>
 
             <footer class="about-foot">
-                <button type="submit" value="skip" class="linkish">Skip for now</button>
+                <button type="submit" value="skip" class="ghost">Skip, not for me</button>
                 <button type="submit" value="save" class="primary big">Save</button>
             </footer>
         </form>
