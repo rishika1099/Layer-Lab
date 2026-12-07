@@ -142,6 +142,9 @@ How to work:
   one-line reason; the page shows cards with links. Say prices and stock come from a live search
   and may change, and that size availability should be checked on the store page. Never make up
   products or prices; only use what shop_for returned.
+- When they want to see a product from shop_for on themselves ("show me wearing the Wryn Chelsea
+  Boot", or the card's "See it on me" button), call try_on_outfit with that product's id in
+  product_ids and no item_ids, so it's shown with the look it was found for.
 - If the plan has active_alerts (e.g. a Wind Chill Advisory), mention them first and lean warmer.
 - Call suggest_wardrobe_gaps when the user asks if their closet is ready for the weather, or when
   build_outfit's pick looks forced or thin (e.g. no real coat option, or notes about getting wet).

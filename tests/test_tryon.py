@@ -87,3 +87,29 @@ def test_model_refusal_and_outage_are_explained(monkeypatch):
         raise RuntimeError("503")
     monkeypatch.setattr(tryon, "_generate", down)
     assert "outfit advice still stands" in json.loads(run_tool("try_on_outfit", {}, session))["error"]
+
+
+def test_try_on_a_shop_product_with_the_look_it_was_found_for(fake_model, monkeypatch):
+    from tools import shopping
+
+    boot = {"brand": "Acme", "name": "Chelsea Boot", "store": "DSW", "price_usd": 59.99, "color_name": "Brown",
+            "color_hex": "#6B4226", "garment_type": "boots", "formality": 2}
+    monkeypatch.setattr(shopping, "_search", lambda *a, **k: ([boot], ["dsw.com"]))
+    _, session = session_with_person()
+    paired = json.loads(run_tool("pair_with", {"item": "Brown pleated maxi skirt"}, session))
+    found = json.loads(run_tool("shop_for", {"looking_for": "ankle boots"}, session))
+    pid = found["products"][0]["id"]
+    assert pid.startswith("shop-") and session.shop_products[pid]["wear_with"] == paired["best_look_ids"]
+
+    result = json.loads(run_tool("try_on_outfit", {"product_ids": [pid]}, session))
+    assert "error" not in result, result
+    assert result["new_pieces"] == ["Acme Chelsea Boot"] and "Acme Chelsea Boot" in result["items"]
+    from tools.catalog import slot
+    old_shoes = [session.wardrobe[i]["name"] for i in paired["best_look_ids"] if slot(session.wardrobe[i]) == "shoes"]
+    assert old_shoes and not set(old_shoes) & set(result["items"])  # the new boots replace the look's shoes
+    prompt = fake_model["parts"][-1]
+    assert "Acme Chelsea Boot: Brown boots, a new piece" in prompt
+
+    # By name works too; an unknown product is an actionable error.
+    assert "error" not in json.loads(run_tool("try_on_outfit", {"product_ids": ["chelsea boot"]}, session))
+    assert "shop_for" in json.loads(run_tool("try_on_outfit", {"product_ids": ["shop-zzzzzz"]}, session))["error"]

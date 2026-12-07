@@ -16,6 +16,7 @@ listed as sources.
 
 import json
 import re
+import secrets
 import urllib.parse
 
 from settings import VERTEX_LOCATION
@@ -53,6 +54,7 @@ WEAK_SCORE = 7.0  # a best match under this is "nothing great in your closet"
 SEARCH_MODEL = "gemini-3.5-flash-lite"
 SEARCH_TIMEOUT_MS = 40_000
 MAX_PRODUCTS = 4
+KEEP_PRODUCTS = 24  # shop_for results remembered per session, for "see it on me"
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 DEPARTMENTS = ["women", "men", "any"]
 
@@ -354,6 +356,18 @@ def shop_for(session, looking_for: str, goes_with: list[str] | None = None, budg
         products.append(clean)
     products.sort(key=lambda p: -p.get("score", 0))
     products = products[:MAX_PRODUCTS]
+    # Remember each product, and the look it was found for, so it can be tried on before buying.
+    if session.last_pair and set(i["id"] for i in pieces if i.get("id")) <= set(session.last_pair["look"]):
+        wear_with = list(session.last_pair["look"])
+    elif not goes_with and session.last_outfit:
+        wear_with = list(session.last_outfit)
+    else:
+        wear_with = [i["id"] for i in pieces if i.get("id")]
+    for p in products:
+        p["id"] = f"shop-{secrets.token_hex(3)}"
+        session.shop_products[p["id"]] = {**p, "wear_with": wear_with}
+    for old in list(session.shop_products)[:-KEEP_PRODUCTS]:
+        session.shop_products.pop(old)
     for p in products:  # only what the page and the answer need
         for key in ("garment_type", "fit", "pattern", "formality", "metal"):
             p.pop(key, None)
@@ -363,7 +377,8 @@ def shop_for(session, looking_for: str, goes_with: list[str] | None = None, budg
         "budget_max": prefs.get("budget_max"), "size": prefs.get("size"), "department": prefs.get("department", "any"),
         "products": products, "sources": sources[:8],
         "note": "Found with a live web search. Prices and stock change, and size availability is not confirmed: "
-                "say so, and that the links open a shopping search for the exact product.",
+                "say so, and that the links open a shopping search for the exact product. Each card has a "
+                "'See it on me' button; to show one on the user, call try_on_outfit with its id in product_ids.",
     }
     if not products:
         result["note"] = ("Nothing found that fits the budget and passes the checks. Suggest raising the budget or "

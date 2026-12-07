@@ -1018,8 +1018,9 @@ function addAssistantMessage(response, toolCalls) {
             if (!result.image_url) continue;
             const fig = document.createElement("figure");
             fig.className = "tryon";
+            const drawn = result.new_pieces?.length ? ` · ${escapeHtml(result.new_pieces.join(", "))} drawn from its description, not the store photo` : "";
             fig.innerHTML = `<img src="${escapeHtml(result.image_url)}" alt="AI preview of you wearing ${escapeHtml((result.items || []).join(", "))}">
-                <figcaption>AI preview · colors and fit are approximate</figcaption>`;
+                <figcaption>AI preview · colors and fit are approximate${drawn}</figcaption>`;
             fig.querySelector("img").addEventListener("load", () => messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior: "smooth" }));
             div.appendChild(fig);
             showPreview(result.image_url);
@@ -1081,16 +1082,29 @@ function shopCards(result) {
     wrap.innerHTML = `<p class="look-head"><span>To buy${limits ? ` · ${limits}` : ""}</span></p>
         <div class="shop-row">${products.map((p) => {
             const ok = safeHttps(p.link);
-            return `<a class="shop-card" ${ok ? `href="${escapeHtml(p.link)}" target="_blank" rel="noopener noreferrer"` : ""}>
+            return `<div class="shop-card">
                 <span class="shop-swatch" style="background:${/^#[0-9a-f]{6}$/i.test(p.color) ? p.color : "#999"}"></span>
                 <span class="shop-brand">${escapeHtml(p.brand || p.store)}</span>
                 <span class="shop-name">${escapeHtml(p.name)}</span>
                 <span class="shop-meta"><b>$${Number(p.price_usd).toFixed(2)}</b>${p.store ? ` at ${escapeHtml(p.store)}` : ""}</span>
                 ${p.score != null ? `<span class="shop-score">${p.score}/10 with your pieces</span>` : ""}
-                <span class="shop-go">Find it <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
-            </a>`;
+                <span class="shop-actions">
+                    ${p.id ? `<button type="button" class="shop-try" data-name="${escapeHtml(`${p.brand} ${p.name}`.trim())}">See it on me</button>` : ""}
+                    ${ok ? `<a class="shop-go" href="${escapeHtml(p.link)}" target="_blank" rel="noopener noreferrer">Find it <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>` : ""}
+                </span>
+            </div>`;
         }).join("")}</div>
         <p class="shop-note">From a live web search: prices and stock change, so check your size on the store page.</p>`;
+    wrap.querySelectorAll(".shop-try").forEach((b) => b.addEventListener("click", () => {
+        if (!personPhotoId) {  // try-on needs a photo: point at the box for it instead of a failed request
+            const slot = $("#me-slot");
+            slot.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+            $("#me-note").textContent = "Add your photo (or use the sample), then tap See it on me again.";
+            safeAnimate(slot, { scale: [1, 1.03, 1], duration: 600, ease: "outQuad" });
+            return;
+        }
+        sendMessage(`Show me wearing the ${b.dataset.name}.`);
+    }));
     return wrap;
 }
 

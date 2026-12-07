@@ -28,6 +28,7 @@ class Session:
     last_pair: dict | None = None  # most recent pair_with piece, so shop_for knows what to match
     shopping: dict = field(default_factory=dict)  # budget_max, size, department, once the user gives them
     places: dict = field(default_factory=dict)  # place_vibe results, so a place is looked up once
+    shop_products: dict = field(default_factory=dict)  # shop_for results by id, so they can be tried on
     previews: list[str] = field(default_factory=list)  # ids of try-on images, oldest first
     recent_picks: dict[tuple[str, str], list[str]] = field(default_factory=dict)  # (for_whom or
     # "me", day) -> that build_outfit call's top pick's item ids. Lets build_outfit automatically

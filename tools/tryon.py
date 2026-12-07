@@ -131,16 +131,49 @@ def clean_background(photo: bytes) -> bytes:
     raise TryOnError("The background could not be fully cleaned.")
 
 
-def try_on_outfit(session, item_ids: list[str] | None = None, person_photo_id: str | None = None) -> str:
-    """Tool: generate a preview of the user wearing an outfit."""
+def _find_product(session, ref: str) -> dict | None:
+    """A shop_for product by id, or by name (the user may say "the Wryn Chelsea Boot")."""
+    if ref in session.shop_products:
+        return session.shop_products[ref]
+    ref_l = ref.strip().lower()
+    for product in reversed(list(session.shop_products.values())):
+        full = f"{product['brand']} {product['name']}".lower()
+        if ref_l and (ref_l in full or product["name"].lower() in ref_l):
+            return product
+    return None
+
+
+def _as_item(product: dict) -> dict:
+    """A product as a closet-like item, described in words (search results carry no reliable photo)."""
+    color = product.get("color_name") or "matching"
+    kind = product["garment_type"].replace("_", " ")
+    return {"id": product["id"], "name": f"{product['brand']} {product['name']}".strip(),
+            "garment_type": product["garment_type"], "color": product.get("color"),
+            "description": f"{color} {kind}, a new piece the user is thinking of buying"}
+
+
+def try_on_outfit(session, item_ids: list[str] | None = None, person_photo_id: str | None = None,
+                  product_ids: list[str] | None = None) -> str:
+    """Tool: generate a preview of the user wearing an outfit (optionally with pieces to buy)."""
     person_photo_id = person_photo_id or session.person_photo_id
     if not person_photo_id:
         return json.dumps({"error": "No photo of the user yet. Ask them to add a full-body photo in the "
                                     "'Your photo' box under Your layers, or attach one in the chat."})
     if person_photo_id not in session.images:
         return json.dumps({"error": f"No uploaded photo with id '{person_photo_id}'. Ask the user to add their photo again."})
+    if isinstance(product_ids, str):
+        product_ids = [product_ids]
+    products = []
+    for ref in product_ids or []:
+        product = _find_product(session, ref)
+        if product is None:
+            return json.dumps({"error": f"No product '{ref}' from shop_for in this session. Use the id from the "
+                                        "shop_for result, or call shop_for again."})
+        products.append(product)
+    if products and not item_ids:
+        item_ids = products[0].get("wear_with") or session.last_outfit
     item_ids = list(dict.fromkeys(item_ids or session.last_outfit or []))
-    if not item_ids:
+    if not item_ids and not products:
         return json.dumps({"error": "No outfit to show yet. Call plan_day_warmth and build_outfit first, "
                                     "or pass the item ids to try on."})
     unknown = [i for i in item_ids if i not in session.wardrobe]
@@ -148,6 +181,14 @@ def try_on_outfit(session, item_ids: list[str] | None = None, person_photo_id: s
         return json.dumps({"error": f"Unknown item ids {unknown}. Call list_wardrobe to see valid ids."})
 
     items = [session.wardrobe[i] for i in item_ids]
+    # A new piece takes the place of what it replaces: new boots instead of your boots, new
+    # earrings instead of your earrings (jewelry is swapped by kind, so a necklace stays on).
+    new = [_as_item(p) for p in products]
+    for piece in new:
+        same = (lambda i: i["garment_type"] == piece["garment_type"]) if slot(piece) == "jewelry" \
+            else (lambda i: slot(i) == slot(piece))
+        items = [i for i in items if not same(i)]
+    items += new
     order = {s: n for n, (s, _) in enumerate(WORN)}
     how = dict(WORN)
     items.sort(key=lambda i: order.get(slot(i), 99))
@@ -156,8 +197,10 @@ def try_on_outfit(session, item_ids: list[str] | None = None, person_photo_id: s
         lines, from_photos = [], []  # from_photos: items shown from a real photo, not just their name
         for item in items:
             wear = how.get(slot(item), "")
-            photo = _garment_photo(session, item)
-            if photo:
+            photo = None if item.get("description") else _garment_photo(session, item)
+            if item.get("description"):
+                lines.append(f"- {item['name']}: {item['description']}, {wear}")
+            elif photo:
                 parts += [f"Garment photo: {item['name']}", _jpeg(photo)]
                 lines.append(f"- {item['name']} (use the garment photo labelled '{item['name']}'), {wear}")
                 from_photos.append(item["name"])
@@ -182,8 +225,11 @@ def try_on_outfit(session, item_ids: list[str] | None = None, person_photo_id: s
         "image_url": f"/image/{session.id}/{image_id}",
         "items": [i["name"] for i in items],
         "from_photos": from_photos,
+        **({"new_pieces": [i["name"] for i in new]} if new else {}),
         "note": "The page shows the picture under your answer. Tell the user it is an AI preview: colors and fit "
-                "are approximate. Do not describe the image in detail.",
+                "are approximate. Do not describe the image in detail."
+                + (" The new piece is drawn from its description, not the store's photo, so say it shows the idea "
+                   "of it and to check the real product page before buying." if new else ""),
     })
 
 
@@ -208,6 +254,10 @@ TOOLS = [
                 "properties": {
                     "item_ids": {"type": "array", "items": {"type": "string"},
                                  "description": "Closet item ids to wear. Omit for the last build_outfit pick."},
+                    "product_ids": {"type": "array", "items": {"type": "string"},
+                                    "description": "Pieces from shop_for to try on before buying (their ids, e.g. "
+                                                   "'shop-ab12cd'). Each replaces what it would replace in the look it "
+                                                   "was found for; leave item_ids out to use that look."},
                     "person_photo_id": {"type": "string",
                                         "description": "Only if the user attached a new photo of themselves in this message, "
                                                        "e.g. 'img_ab12cd'. Otherwise omit: their saved photo is used."},
