@@ -55,10 +55,20 @@ IEOR 4570 Project 1. Team: Rishika, Shreya, Kshamaa.
   warmth model (`plan_day_warmth`, clo math, indoor vs outdoor, NYC heat-law temperatures); the
   outfit builder's ranking (warmth, rain, wind, occasion, variety across the three options);
   forecast and weather-alert tools; comfort feedback; photo scanning (`scan_garment`) and
-  onboarding; `try_on_outfit` and the sample model; `pair_with`, `shop_for`, `place_vibe`, vibes, jewelry and accessories, and the photo background cleanup; **the whole frontend**: the bedroom-window
+  onboarding; `try_on_outfit` and the sample model; **the whole frontend**: the bedroom-window
   intro, live weather sky, glass panels, anime.js motion, closet sections with swipe-to-laundry,
-  the 3D layer view, mobile layout; the 56-piece demo closet and its photos; Cloud Run deploy with
+  the 3D layer view, mobile layout; the 68-piece demo closet and its photos; Cloud Run deploy with
   continuous deploy and IAP; tests, evals and the architecture diagram.
+  **Added after submission (Dec 2026), also by Rishika:**
+  - `pair_with` and the **Pair** button on closet cards: what goes with any piece, as a full look.
+  - `shop_for`: real pieces to buy that go with your clothes, within budget and size, shown as
+    product cards.
+  - `place_vibe` and 8 vibes (minimal, classic, glam, boho, edgy, romantic, sporty, preppy):
+    dress for a named place.
+  - Jewelry, bags and belts (`tools/accessorize.py`): 12 new demo pieces and photos, and every
+    outfit finished to suit the occasion.
+  - Your photo's background swapped for plain white before try-on.
+  - Fixed continuous deploy after the repo rename, and pinned Python 3.13 for the build.
 - **Shreya** ([shreyashetty2](https://github.com/shreyashetty2)): automatic laundry by wear limit;
   multi-person closet sharing; owned quantity and partial laundry; day tags and the multi-day
   "Your layers" panel; `suggest_wardrobe_gaps`, `plan_laundry` and `wardrobe_stats`; date
