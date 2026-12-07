@@ -69,7 +69,9 @@ CASES = [
     ("What goes with my pearl earrings?",
      lambda c: "pair_with" in names(c)),
     ("Gold always looks better on me than silver, and I tan really easily.",
-     lambda c: any(x["name"] == "set_my_colors" and x["args"].get("undertone") == "warm" for x in c)),
+     lambda c: any(x["name"] == "set_about_me" and x["args"].get("undertone") == "warm" for x in c)),
+    ("I'd love my outfits to make me look a bit taller.",
+     lambda c: any(x["name"] == "set_about_me" and "lengthen_legs" in (x["args"].get("goals") or []) for x in c)),
 ]
 
 

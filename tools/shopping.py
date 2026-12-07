@@ -24,7 +24,7 @@ from settings import VERTEX_LOCATION
 from .accessorize import FINISHING, finish_look
 from .catalog import GARMENTS, slot
 from .style import OCCASIONS, POINTS, _tone, style_score
-from .profile import piece_nudge
+from .profile import goal_fit, piece_nudge
 from .vibe import VIBES, vibe_fit
 from .wardrobe import FITS, PATTERNS
 
@@ -129,12 +129,13 @@ def pair_with(session, item: str | None = None, garment_type: str | None = None,
     clothes = [i for i in pool if slot(i) not in FINISHING]
     look = _build_look(anchor, anchor_slot, [t for t in targets if t not in FINISHING], clothes, occasion, vibe,
                        profile)
-    undertone = profile.get("undertone")
+    undertone, goals = profile.get("undertone"), profile.get("goals")
     if anchor_slot not in FINISHING:
-        look += finish_look(look, [i for i in pool if slot(i) in FINISHING], occasion, vibe, None, undertone)
+        look += finish_look(look, [i for i in pool if slot(i) in FINISHING], occasion, vibe, None, undertone, goals)
     else:
         look += finish_look(look[1:], [i for i in pool if slot(i) in FINISHING], occasion, vibe, [anchor],
-                            undertone)[1:]
+                            undertone, goals)[1:]
+    for_goals = goal_fit(look, goals)
     look_score = style_score(look, occasion) if len(look) > 1 else None
     session.last_pair = {"anchor": anchor, "occasion": occasion, "look": [i.get("id") for i in look if i.get("id")]}
 
@@ -145,6 +146,7 @@ def pair_with(session, item: str | None = None, garment_type: str | None = None,
         "best_look_ids": [i["id"] for i in look if i.get("id")],
         "best_look_score": look_score and look_score["score"],
         "best_look_verdict": look_score and look_score["verdict"],
+        **({"your_goals": for_goals["reasons"]} if for_goals and for_goals["reasons"] else {}),
         **({"vibe": vibe_fit(look, vibe)} if vibe else {}),
         "matches": {SLOT_WORDS[t]: m for t, m in matches.items()},
         "nothing_great_for": [SLOT_WORDS[t] for t in weak],
@@ -198,7 +200,9 @@ def _build_look(anchor: dict, anchor_slot: str, targets: list[str], pool: list[d
             continue
         current = style_score(look, occasion)["score"] if len(look) > 1 else 0
         best = max(cands, key=lambda c: (style_score(look + [c], occasion)["score"] + (vibe and piece_vibe(c, vibe) or 0)
-                                         + piece_nudge(c, profile), _closeness(c, anchor)))
+                                         + piece_nudge(c, profile) - (goal_fit(look + [c], (profile or {}).get("goals"))
+                                                                      or {"penalty": 0})["penalty"],
+                                         _closeness(c, anchor)))
         new = style_score(look + [best], occasion)["score"]
         if target in OPTIONAL and len(look) > 1 and new < current:
             continue

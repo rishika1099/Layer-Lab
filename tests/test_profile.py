@@ -87,8 +87,8 @@ def test_colors_reported_on_options_and_weather_still_wins(session):
     assert any(i["slot"] == "outer" for i in best["items"])  # a cold day still gets a coat
 
 
-def test_set_my_colors_tool_and_profile_endpoints(session, monkeypatch):
-    r = json.loads(run_tool("set_my_colors", {"undertone": "cool", "go_to_vibe": "minimal"}, session))
+def test_set_about_me_tool_and_profile_endpoints(session, monkeypatch):
+    r = json.loads(run_tool("set_about_me", {"undertone": "cool", "go_to_vibe": "minimal"}, session))
     assert r["undertone"] == "cool" and r["vibe"] == "minimal" and "soft nudge" in r["note"]
 
     sid = client.get("/wardrobe").json()["session_id"]
@@ -114,3 +114,59 @@ def test_set_my_colors_tool_and_profile_endpoints(session, monkeypatch):
     g = client.post("/profile/guess", json={"session_id": sid}).json()
     assert g["confidence"] == "low" and seen["photo"] == b"jpeg"
     assert app_module.get_session(sid)[1].profile["undertone"] == "warm"  # a guess isn't saved until accepted
+
+
+def test_goal_rules_give_reasons_and_small_penalties(session):
+    w = session.wardrobe
+    goal_fit = profile.goal_fit
+    assert goal_fit([w["hoodie-grey"], w["trousers-black"]], []) is None
+
+    hidden = goal_fit([w["hoodie-grey"], w["trousers-black"], w["boots-chelsea"]], ["define_waist"])
+    belted = goal_fit([w["hoodie-grey"], w["trousers-black"], w["boots-chelsea"], w["belt-black-leather"]], ["define_waist"])
+    assert hidden["penalty"] == profile.NUDGE and "add a belt" in hidden["reasons"][0]
+    assert belted["penalty"] == 0 and "marks your waist" in belted["reasons"][0]
+
+    long_line = goal_fit([w["tee-white"], w["trousers-black"], w["boots-chelsea"]], ["lengthen_legs"])
+    broken = goal_fit([w["tee-white"], w["trousers-black"], w["sneakers-white"]], ["lengthen_legs"])
+    assert long_line["penalty"] == 0 and "one long line" in long_line["reasons"][0]
+    assert broken["penalty"] == profile.NUDGE
+
+    assert "balances your shoulders" in goal_fit([w["tee-white"], w["skirt-maxi"]], ["balance_shoulders"])["reasons"][0]
+    assert "draws the eye up" in goal_fit([w["tee-white"], w["trousers-black"]], ["balance_hips"])["reasons"][0]
+    for item in w.values():  # no body-type labels anywhere in the reasons
+        r = goal_fit([item], list(profile.GOALS))
+        assert not r or not any(x in " ".join(r["reasons"]) for x in ("pear", "apple", "hourglass", "flaw", "hide your"))
+
+
+def test_goals_steer_outfits_and_add_a_belt_to_a_dress(session):
+    profile.set_profile(session, goals=["define_waist"])
+    r = build(session, occasion="date", must_include=["dress-knit"])
+    slots = [i["slot"] for i in r["options"][0]["items"]]
+    assert "belt" in slots and r["your_goals"]["goals"] == ["define_waist"]
+    assert any("waist" in reason for reason in r["options"][0]["your_goals"])
+    assert "error" in profile.set_profile(session, goals=["look_thinner"])
+    # The chat tool adds to the goals already saved.
+    j = json.loads(run_tool("set_about_me", {"goals": ["lengthen_legs"]}, session))
+    assert j["goals"] == ["define_waist", "lengthen_legs"]
+
+
+def test_proportions_suggestions_and_endpoint(monkeypatch):
+    assert profile.suggest_goals({"waist": "straight", "shoulders_vs_hips": "hips_wider"}, 1.2) == \
+        ["define_waist", "lengthen_legs", "balance_hips"]
+    assert profile.suggest_goals({"waist": "unknown", "shoulders_vs_hips": "unknown"}, 1.45) == []
+
+    sid = client.get("/wardrobe").json()["session_id"]
+    assert client.post("/profile/proportions", json={"session_id": sid}).status_code == 400
+    _, s = app_module.get_session(sid)
+    s.images["img_me"] = (b"jpeg", "image/jpeg")
+    s.person_photo_id = "img_me"
+    seen = {}
+
+    def fake(photo, mime, leg_ratio=None):
+        seen.update(photo=photo, leg_ratio=leg_ratio)
+        return {"suggested_goals": ["lengthen_legs"], "confidence": "low"}
+
+    monkeypatch.setattr(app_module, "read_proportions", fake)
+    r = client.post("/profile/proportions", json={"session_id": sid, "leg_ratio": 1.25}).json()
+    assert r["suggested_goals"] == ["lengthen_legs"] and seen == {"photo": b"jpeg", "leg_ratio": 1.25}
+    assert s.profile.get("goals") is None  # suggestions aren't saved until the user presses Save

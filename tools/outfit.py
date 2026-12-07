@@ -11,7 +11,7 @@ from collections import Counter
 from . import style
 from .accessorize import FINISHING, finish_look
 from .catalog import INDOOR_SLOTS, clo, is_windproof, keeps_rain_out, slot, wear_limit, wet_retention
-from .profile import color_fit, for_me
+from .profile import color_fit, for_me, goal_fit
 from .vibe import VIBES, vibe_fit
 
 UNDERWEAR_CLO = 0.04  # assumed, not tracked in the closet
@@ -140,6 +140,10 @@ def _add_style(result: dict, outfit: list[dict], occasion: str, vibe: str | None
     if colors:
         result["colors"] = colors
         result["penalty"] += colors["penalty"]
+    goals = goal_fit(outfit, (profile or {}).get("goals"))
+    if goals:
+        result["goals"] = goals
+        result["penalty"] += goals["penalty"]
     return result
 
 
@@ -358,7 +362,9 @@ def build_outfit(session, occasion: str = "class", must_include: list[str] | Non
     asked_finishing = [session.wardrobe[m] for m in must_include if slot(session.wardrobe[m]) in FINISHING]
     for result, outfit in _varied(scored):
         extras = _add_accessories(result, warm_extras, summary.get("outdoor_clo_ideal"))
-        extras += finish_look(outfit, finishing, occasion, vibe, asked_finishing, profile.get("undertone"))
+        extras += finish_look(outfit, finishing, occasion, vibe, asked_finishing, profile.get("undertone"),
+                              profile.get("goals"))
+        goals = goal_fit(outfit + extras, profile.get("goals"))  # again with the belt, which comes last
         options.append({
             "items": [{"id": i["id"], "name": i["name"], "slot": slot(i), "clo": clo(i)} for i in outfit + extras],
             "indoor_clo": round(result["indoor"], 2),
@@ -370,6 +376,7 @@ def build_outfit(session, occasion: str = "class", must_include: list[str] | Non
             "style": result["style"],
             **({"vibe": result["vibe"]} if vibe else {}),
             **({"your_colors": result["colors"]["reasons"]} if result.get("colors", {}).get("reasons") else {}),
+            **({"your_goals": goals["reasons"]} if goals and goals["reasons"] else {}),
         })
 
     session.last_outfit = [i["id"] for i in options[0]["items"]]
@@ -391,6 +398,11 @@ def build_outfit(session, occasion: str = "class", must_include: list[str] | Non
                                  "contrast": profile.get("contrast", "unknown"),
                                  "note": "A soft nudge from About you, a styling convention and not a rule: "
                                          "the weather, occasion and vibe come first."}
+    if profile.get("goals"):
+        result["your_goals"] = {"goals": profile["goals"],
+                                "note": "The user's own styling goals from About you, a soft nudge. Mention at most "
+                                        "one your_goals reason, phrased as what the outfit does; never comment on "
+                                        "their body."}
     if plan_mismatch:
         result["warning"] = plan_mismatch
     return json.dumps(result)

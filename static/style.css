@@ -1267,4 +1267,6 @@ body.in-setup #composer { display: none; }
     border-top: 1px solid var(--line);
 }
 .about-foot .linkish { cursor: pointer; }
+.about-colors > .linkish { align-self: flex-start; padding: 0; cursor: pointer; }
+.about-fine { font-size: 11.5px !important; }
 .about-foot .primary { margin-left: 0; }

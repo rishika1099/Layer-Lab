@@ -21,7 +21,7 @@ from tools import TOOLS, run_tool
 from tools.catalog import GARMENTS, MATERIALS, clo, slot, wear_limit
 from tools.outfit import sync_laundry_status
 from tools.photos import PhotoError, open_image
-from tools.profile import guess_from_photo, profile_view, set_profile
+from tools.profile import guess_from_photo, profile_view, read_proportions, set_profile
 from tools.tryon import clean_background
 from tools.wardrobe import FITS, PATTERNS, RAIN, GarmentScanError, add_item, analyze_garment
 from tools.forecast import current_conditions
@@ -134,7 +134,12 @@ How to work:
   add one short phrase from it (e.g. "the camel knit suits your warm coloring"). Undertone and
   seasonal color rules are a styling convention, not science: never present them as fact, never
   tell anyone a color is wrong for them, and never comment on their body. If they tell you about
-  their coloring in chat ("gold looks better on me"), call set_my_colors.
+  their coloring in chat ("gold looks better on me"), call set_about_me.
+- About you can also hold goals the user chose (define_waist, lengthen_legs, balance_shoulders,
+  balance_hips). Options then carry your_goals: you may add one short phrase from it, framed as
+  what the outfit does ("the belt marks your waist"). Never name a body type, never say a body
+  needs fixing, and never bring up goals they didn't choose. If they say what they want in chat
+  ("I want to look taller"), call set_about_me with goals.
 - build_outfit finishes each look with jewelry, a bag and a belt from the closet when it has them
   (slots jewelry, bag, belt). Name them after the clothes, in one short phrase, e.g. "finish with
   gold hoops and the black crossbody". These are never in take_off_indoors.
@@ -347,6 +352,7 @@ class ProfileRequest(BaseModel):
     size: str | None = None
     budget_max: float | None = None
     department: str | None = None
+    goals: list[str] | None = None
 
 
 @app.get("/")
@@ -567,6 +573,25 @@ def profile(request: ProfileRequest):
     if "error" in result:
         raise HTTPException(400, result["error"])
     return result
+
+
+class ProportionsRequest(BaseModel):
+    session_id: str
+    leg_ratio: float | None = None  # measured in the browser from pose landmarks (MediaPipe)
+
+
+@app.post("/profile/proportions")
+def profile_proportions(request: ProportionsRequest):
+    """Suggested styling goals from the user's photo: a rough outline read plus the measured leg ratio."""
+    _, session = get_session(request.session_id)
+    photo_id = session.person_photo_original or session.person_photo_id
+    if not photo_id or photo_id not in session.images:
+        raise HTTPException(400, "Add your photo first.")
+    try:
+        return read_proportions(*session.images[photo_id], leg_ratio=request.leg_ratio)
+    except Exception as e:
+        print(f"Proportions read failed: {type(e).__name__}")
+        raise HTTPException(502, "The photo read didn't work this time. Pick your goals yourself instead.")
 
 
 @app.post("/profile/guess")

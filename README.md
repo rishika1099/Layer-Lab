@@ -70,9 +70,14 @@ IEOR 4570 Project 1. Team: Rishika, Shreya, Kshamaa.
   - Your photo's background swapped for plain white before try-on.
   - **See it on me** on every product card: try a piece on before buying, in the look it was
     found for (`try_on_outfit` with `product_ids`).
-  - **About you** (`tools/profile.py`, `set_my_colors`): a short questionnaire before the first
+  - **About you** (`tools/profile.py`, `set_about_me`): a short questionnaire before the first
     suggestion (how cold you run, three color checks, hair vs skin contrast, go-to vibe, size and
     budget), plus an optional low-confidence guess from your photo that you can change.
+  - **Styling goals** in About you: define my waist, make my legs look longer, balance my
+    shoulders, balance my hips. Each adds one classic rule to outfit ranking with a plain reason
+    ("the black leather belt marks your waist"). "Suggest from my photo" measures leg-to-torso
+    ratio in the browser with MediaPipe pose landmarks and asks Gemini for a rough outline read,
+    then only ticks suggestions. No body-type labels anywhere.
   - Fixed continuous deploy after the repo rename, and pinned Python 3.13 for the build.
 - **Shreya** ([shreyashetty2](https://github.com/shreyashetty2)): automatic laundry by wear limit;
   multi-person closet sharing; owned quantity and partial laundry; day tags and the multi-day
@@ -122,7 +127,9 @@ shows the same calls, with names/args/results, above every answer.
 11. `What goes with my pearl earrings?`
     Expected: `pair_with`.
 12. `Gold always looks better on me than silver, and I tan really easily.`
-    Expected: `set_my_colors` (undertone `warm`). Later outfits lean to gold jewelry and warm shades near the face.
+    Expected: `set_about_me` (undertone `warm`). Later outfits lean to gold jewelry and warm shades near the face.
+13. `I'd love my outfits to make me look a bit taller.`
+    Expected: `set_about_me` (goals `lengthen_legs`). Later outfits favor shoes close to the bottom's shade.
 
 ## Tools
 
@@ -141,7 +148,7 @@ shows the same calls, with names/args/results, above every answer.
 | `pair_with` | Rishika | What goes with one piece (from the closet, or one you're thinking of buying): ranks the other clean pieces per slot by `style_score`, builds the best complete look around it, and flags slots where nothing in the closet goes well |
 | `shop_for` | Rishika | Real pieces to buy that go with your clothes, within budget and size: Gemini with Google Search finds candidates, then each is checked (price, type, color) and ranked by `style_score` against your pieces. Links open a shopping search for the exact product, since URLs a model writes out aren't reliable. Budget, size and department are remembered for the session |
 | `place_vibe` | Rishika | Looks up a named place with a search-grounded Gemini call (what it is, its dress code and aesthetic) and maps it onto an occasion and one of 8 vibes, each a short explainable rule set (tones, garment types that carry it or fight it, prints, metal). `build_outfit`, `pair_with` and `shop_for` take the vibe |
-| `set_my_colors` | Rishika | Saves what the user says about their coloring (undertone, hair vs skin contrast) or go-to vibe. The same profile is filled by the About you questionnaire. It is a soft nudge (0.15 penalty per near-face piece on the other side of their undertone, against 0.5 per style point), so weather, occasion and a named vibe still win: warm or cool shades near the face, gold or silver jewelry, and outfit contrast that echoes their own. Undertone is a styling convention with no validated test, so it is framed as "your read", never a verdict, and the photo guess is labeled low-confidence |
+| `set_about_me` | Rishika | Saves what the user says about their coloring (undertone, hair vs skin contrast), go-to vibe or styling goals (define waist, lengthen legs, balance shoulders, balance hips; each one classic rule with a plain reason, at the same small weight). The same profile is filled by the About you questionnaire. It is a soft nudge (0.15 penalty per near-face piece on the other side of their undertone, against 0.5 per style point), so weather, occasion and a named vibe still win: warm or cool shades near the face, gold or silver jewelry, and outfit contrast that echoes their own. Undertone is a styling convention with no validated test, so it is framed as "your read", never a verdict, and the photo guess is labeled low-confidence |
 | `suggest_wardrobe_gaps` | Shreya | Flags closet coverage gaps against the current plan: a missing waterproof or windproof coat, no shoes at all, or not enough warmth available even stacking every layer. Reasons about what's missing, not just what to pick |
 | `plan_laundry` | Shreya | How many clean units are left in each clothing category and which are running low, so laundry happens before something actually runs out, not after |
 | `wardrobe_stats` | Shreya | Lifetime wear counts: the most-worn items and ones never worn once, tracked separately from the current wash cycle's wear count |

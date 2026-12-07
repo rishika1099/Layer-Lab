@@ -33,6 +33,7 @@ JEWELRY_ORDER = {
 }
 JEWELRY_COUNT = {"class": 1, "everyday": 1, "work": 2, "interview": 2, "date": 2, "dinner": 2, "party": 3}
 BELTED = {"jeans", "trousers_thin", "trousers_thick"}
+SKIRTS = {"skirt_thin", "skirt_thick", "long_skirt"}
 CASUAL = {"class", "everyday", "work"}
 MAX_DROP = 0.3  # leave a piece out if it costs more style points than this
 DARK = {"black", "navy", "grey"}
@@ -64,7 +65,8 @@ def _pick(look: list[dict], cands: list[dict], occasion: str, vibe: str | None, 
 
 
 def finish_look(outfit: list[dict], pool: list[dict], occasion: str, vibe: str | None = None,
-                must: list[dict] | None = None, undertone: str | None = None) -> list[dict]:
+                must: list[dict] | None = None, undertone: str | None = None,
+                goals: list[str] | None = None) -> list[dict]:
     """Jewelry, a bag and a belt for this outfit, from the clean pieces in pool."""
     added = list(must or [])
     used = {i["id"] for i in added}
@@ -88,7 +90,9 @@ def finish_look(outfit: list[dict], pool: list[dict], occasion: str, vibe: str |
 
     # Belt, matched to the shoes
     bottom = next((i for i in outfit if slot(i) == "bottom"), None)
-    if bottom and bottom["garment_type"] in BELTED and not any(slot(i) == "belt" for i in added):
+    # Someone who wants a defined waist gets a belt with a dress or skirt too.
+    waist = "define_waist" in (goals or []) and (bottom is None or bottom["garment_type"] in SKIRTS)
+    if (bottom and bottom["garment_type"] in BELTED or waist) and not any(slot(i) == "belt" for i in added):
         shoes = next((i for i in outfit if slot(i) == "shoes"), None)
         belts = [i for i in pool if slot(i) == "belt"]
         if shoes and _family(shoes):

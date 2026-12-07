@@ -1796,6 +1796,10 @@ function fillAbout(a) {
     setRadio("undertone", undertoneSource === "quiz" ? null : a.undertone);
     setRadio("contrast", a.contrast);
     setRadio("vibe", a.vibe || "");
+    setGoals(a.goals || []);
+    $("#about-shape").hidden = true;
+    $("#about-proportions").hidden = !personPhotoId;
+    $(".about-fine").hidden = !personPhotoId;
     const f = aboutForm();
     f.size.value = a.size || "";
     f.budget_max.value = a.budget_max || "";
@@ -1805,11 +1809,54 @@ function fillAbout(a) {
     renderRead();
 }
 
+function setGoals(goals) {
+    aboutForm().querySelectorAll('input[name="goals"]').forEach((i) => { i.checked = goals.includes(i.value); });
+}
+
+// Leg length (hip to ankle) over torso (shoulder to hip), from pose landmarks found in this browser.
+// Loaded only when asked: the model and runtime are a few MB. Returns null when the photo isn't a
+// clear, full-body, front-facing shot.
+const MEDIAPIPE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0";
+const POSE_MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+let poseLandmarker = null;
+async function measureLegRatio(url) {
+    try {
+        if (!poseLandmarker) {
+            const vision = await import(`${MEDIAPIPE}/vision_bundle.mjs`);
+            const files = await vision.FilesetResolver.forVisionTasks(`${MEDIAPIPE}/wasm`);
+            poseLandmarker = await vision.PoseLandmarker.createFromOptions(files, {
+                baseOptions: { modelAssetPath: POSE_MODEL, delegate: "CPU" }, runningMode: "IMAGE", numPoses: 1 });
+        }
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        const p = poseLandmarker.detect(img).landmarks?.[0];
+        if (!p) return null;
+        const need = [11, 12, 23, 24, 27, 28];  // shoulders, hips, ankles
+        if (need.some((i) => (p[i].visibility ?? 0) < 0.6)) return null;
+        const y = (a, b) => (p[a].y + p[b].y) / 2;
+        const torso = y(23, 24) - y(11, 12), leg = y(27, 28) - y(23, 24);
+        return torso > 0.05 && leg > 0 ? Math.round((leg / torso) * 100) / 100 : null;
+    } catch (e) {
+        console.warn("Pose check unavailable:", e.message);
+        return null;
+    }
+}
+
+const SHAPE_WORDS = {
+    shoulders_wider: "shoulders read a little wider than hips", about_even: "shoulders and hips read about even",
+    hips_wider: "hips read a little wider than shoulders", defined: "waist reads defined", straight: "waist reads fairly straight",
+    longer: "legs read long for your height", average: "legs read about average for your height", shorter: "legs read a little short for your height",
+};
+const GOAL_WORDS = { define_waist: "Define my waist", lengthen_legs: "Make my legs look longer",
+    balance_shoulders: "Balance my shoulders", balance_hips: "Balance my hips" };
+
 function readAbout() {
     const f = aboutForm();
     const answers = Object.fromEntries(Object.keys(QUIZ).map((q) => [q, radioValue(q)]).filter(([, v]) => v));
     const a = { cold_sensitivity: radioValue("cold") || "average", answers, contrast: radioValue("contrast") || "unknown",
-        vibe: radioValue("vibe") || "", size: f.size.value.trim(), department: f.department.value,
+        vibe: radioValue("vibe") || "", goals: [...f.querySelectorAll('input[name="goals"]:checked')].map((i) => i.value),
+        size: f.size.value.trim(), department: f.department.value,
         budget_max: Number(f.budget_max.value) || 0 };
     if (undertoneSource !== "quiz" && radioValue("undertone")) {
         a.undertone = radioValue("undertone");
@@ -1860,6 +1907,30 @@ $("#about").addEventListener("close", async () => {
     aboutClosed = null;
 });
 $("#about-btn").addEventListener("click", () => openAbout());
+$("#about-proportions").addEventListener("click", async (e) => {
+    const btn = e.currentTarget, box = $("#about-shape"), text = $("#about-shape-text");
+    btn.disabled = true;
+    box.hidden = false;
+    text.textContent = "Measuring your photo...";
+    try {
+        const legRatio = await measureLegRatio(photoUrl(personPhotoId));
+        const res = await fetch("/profile/proportions", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ session_id: sessionId, leg_ratio: legRatio }) });
+        const r = await res.json();
+        if (!res.ok) throw new Error(r.detail || "The photo read didn't work this time.");
+        const read = [r.shoulders_vs_hips, r.waist, r.legs].filter((k) => SHAPE_WORDS[k]).map((k) => SHAPE_WORDS[k]);
+        if (r.suggested_goals.length) setGoals([...new Set([...aboutForm().querySelectorAll('input[name="goals"]:checked')].map((i) => i.value).concat(r.suggested_goals))]);
+        text.textContent = !read.length
+            ? "Couldn't read this photo well (clothes, pose or angle). Pick what you want yourself."
+            : `Rough read: ${read.join("; ")}. ${r.suggested_goals.length
+                ? `Ticked as suggestions: ${r.suggested_goals.map((g) => GOAL_WORDS[g]).join(", ")}. Untick anything you don't want.`
+                : "Nothing stands out to suggest, so pick what you like."}`;
+    } catch (err) {
+        text.textContent = err.message;
+    } finally {
+        btn.disabled = false;
+    }
+});
 $("#about-guess").addEventListener("click", async (e) => {
     const btn = e.currentTarget, note = $("#about-guess-note");
     btn.disabled = true;
@@ -1888,7 +1959,7 @@ $("#about-guess").addEventListener("click", async (e) => {
     let data = await refresh();
     // A new server session (restart, or the old one expired) starts blank: send the saved answers again.
     const about = savedAbout(), p = data.profile || {};
-    if (about && p.undertone === "unknown" && p.contrast === "unknown" && !p.vibe && !Object.keys(p.answers || {}).length) {
+    if (about && p.undertone === "unknown" && p.contrast === "unknown" && !p.vibe && !(p.goals || []).length && !Object.keys(p.answers || {}).length) {
         if (await sendAbout(about).catch(() => false)) data = await refresh();
     }
     document.fonts.ready.then(() => {

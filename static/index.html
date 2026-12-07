@@ -256,6 +256,22 @@
                 </fieldset>
             </section>
 
+            <section class="about-colors" aria-labelledby="about-goals-title">
+                <h3 id="about-goals-title">What should your outfits do?</h3>
+                <p class="meta">Pick any, or none. Each one adds a classic styling rule, like a belt to mark the waist or shoes in the same shade as your trousers for a longer line.</p>
+                <div class="picks">
+                    <label class="pick"><input type="checkbox" name="goals" value="define_waist" /><span>Define my waist</span></label>
+                    <label class="pick"><input type="checkbox" name="goals" value="lengthen_legs" /><span>Make my legs look longer</span></label>
+                    <label class="pick"><input type="checkbox" name="goals" value="balance_shoulders" /><span>Balance my shoulders</span></label>
+                    <label class="pick"><input type="checkbox" name="goals" value="balance_hips" /><span>Balance my hips</span></label>
+                </div>
+                <div class="about-read" id="about-shape" hidden>
+                    <p id="about-shape-text" aria-live="polite"></p>
+                </div>
+                <button type="button" id="about-proportions" class="linkish">Suggest from my photo</button>
+                <p class="meta about-fine">The photo check measures your leg-to-torso ratio in this browser (MediaPipe) and asks Gemini for a rough read of your outline. It only ticks suggestions; nothing is saved until you press Save.</p>
+            </section>
+
             <fieldset>
                 <legend>Your go-to vibe</legend>
                 <div class="picks">
