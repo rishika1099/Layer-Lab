@@ -16,6 +16,7 @@ style score down noticeably is left out, so a busy outfit gets fewer extras.
 
 from .catalog import slot
 from .style import DENIM, OCCASIONS, _tone, style_score
+from .profile import metal_for
 from .vibe import VIBES, _tone_of, piece_fit
 
 FINISHING = {"jewelry", "bag", "belt"}
@@ -63,7 +64,7 @@ def _pick(look: list[dict], cands: list[dict], occasion: str, vibe: str | None, 
 
 
 def finish_look(outfit: list[dict], pool: list[dict], occasion: str, vibe: str | None = None,
-                must: list[dict] | None = None) -> list[dict]:
+                must: list[dict] | None = None, undertone: str | None = None) -> list[dict]:
     """Jewelry, a bag and a belt for this outfit, from the clean pieces in pool."""
     added = list(must or [])
     used = {i["id"] for i in added}
@@ -101,8 +102,9 @@ def finish_look(outfit: list[dict], pool: list[dict], occasion: str, vibe: str |
     if occasion == "interview":
         count = min(count, 2)
     have = [i for i in added if slot(i) == "jewelry"]
+    # Metal: match jewelry already on, else the vibe's metal, else the one for the user's undertone.
     metal = next((_tone_of(i) for i in have if _tone_of(i) in ("gold", "silver")),
-                 VIBES[vibe]["metal"] if vibe else None)
+                 (VIBES[vibe]["metal"] if vibe else None) or metal_for(undertone))
     kinds_done = {i["garment_type"] for i in have}
     order = JEWELRY_ORDER[occasion]
     if vibe == "sporty":

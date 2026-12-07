@@ -21,6 +21,7 @@ from tools import TOOLS, run_tool
 from tools.catalog import GARMENTS, MATERIALS, clo, slot, wear_limit
 from tools.outfit import sync_laundry_status
 from tools.photos import PhotoError, open_image
+from tools.profile import guess_from_photo, profile_view, set_profile
 from tools.tryon import clean_background
 from tools.wardrobe import FITS, PATTERNS, RAIN, GarmentScanError, add_item, analyze_garment
 from tools.forecast import current_conditions
@@ -128,6 +129,12 @@ How to work:
   pair_with). Open with one short line on what the place is like and its dress code. If they
   describe a look in their own words ("something boho", "keep it minimal"), pass that vibe without
   calling place_vibe.
+- The user may have filled in About you (undertone, contrast, go-to vibe). build_outfit,
+  pair_with and shop_for already use it as a soft nudge; when an option has your_colors, you can
+  add one short phrase from it (e.g. "the camel knit suits your warm coloring"). Undertone and
+  seasonal color rules are a styling convention, not science: never present them as fact, never
+  tell anyone a color is wrong for them, and never comment on their body. If they tell you about
+  their coloring in chat ("gold looks better on me"), call set_my_colors.
 - build_outfit finishes each look with jewelry, a bag and a belt from the closet when it has them
   (slots jewelry, bag, belt). Name them after the clothes, in one short phrase, e.g. "finish with
   gold hoops and the black crossbody". These are never in take_off_indoors.
@@ -331,7 +338,15 @@ class SessionRequest(BaseModel):
 
 class ProfileRequest(BaseModel):
     session_id: str
-    cold_sensitivity: str
+    cold_sensitivity: str | None = None
+    answers: dict[str, str] | None = None  # About you: metal, sun, white
+    undertone: str | None = None
+    undertone_source: str | None = None  # quiz, photo or chosen
+    contrast: str | None = None
+    vibe: str | None = None
+    size: str | None = None
+    budget_max: float | None = None
+    department: str | None = None
 
 
 @app.get("/")
@@ -402,6 +417,7 @@ def wardrobe(session_id: str | None = None):
         "last_outfit": session.last_outfit,
         "person_photo_id": session.person_photo_id,
         "setup_done": session.setup_done,
+        "profile": profile_view(session),
     }
 
 
@@ -484,7 +500,7 @@ def me_photo(request: PhotoRequest):
     _, session = get_session(request.session_id)
     if request.image_id and request.image_id not in session.images:
         raise HTTPException(404, "Upload the photo first.")
-    cleaned = False
+    cleaned, original = False, request.image_id
     if request.image_id and request.clean_background:
         # The try-on preview keeps the photo's background, so a busy bedroom ends up behind every
         # outfit. Replace it once with plain white, like the sample photo; if that fails, keep the
@@ -496,6 +512,8 @@ def me_photo(request: PhotoRequest):
             request.image_id, cleaned = clean_id, True
         except Exception as e:
             print(f"Background cleanup skipped: {type(e).__name__}")
+    # The color guess in About you reads the photo as taken: the cleaned one is redrawn by a model.
+    session.person_photo_original = original if request.image_id else None
     session.person_photo_id = request.image_id
     return {"person_photo_id": session.person_photo_id, "cleaned": cleaned}
 
@@ -541,10 +559,28 @@ def wardrobe_unlaundry(request: UnlaundryRequest):
 @app.post("/profile")
 def profile(request: ProfileRequest):
     _, session = get_session(request.session_id)
-    result = json.loads(run_tool("set_cold_sensitivity", {"level": request.cold_sensitivity}, session))
+    fields = request.model_dump(exclude={"session_id", "undertone_source"}, exclude_none=True)
+    if list(fields) == ["cold_sensitivity"]:  # the thermostat buttons
+        result = json.loads(run_tool("set_cold_sensitivity", {"level": request.cold_sensitivity}, session))
+    else:
+        result = set_profile(session, source=request.undertone_source, **fields)
     if "error" in result:
         raise HTTPException(400, result["error"])
     return result
+
+
+@app.post("/profile/guess")
+def profile_guess(request: SessionRequest):
+    """A low-confidence guess at undertone and contrast from the user's own photo (not saved until they accept)."""
+    _, session = get_session(request.session_id)
+    photo_id = session.person_photo_original or session.person_photo_id
+    if not photo_id or photo_id not in session.images:
+        raise HTTPException(400, "Add your photo first.")
+    try:
+        return guess_from_photo(*session.images[photo_id])
+    except Exception as e:
+        print(f"Color guess failed: {type(e).__name__}")
+        raise HTTPException(502, "The guess didn't work this time. Answer the questions instead.")
 
 
 @app.post("/upload")

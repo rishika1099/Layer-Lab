@@ -78,6 +78,7 @@
                 <button role="radio" data-level="average">Average</button>
                 <button role="radio" data-level="runs_warm">I run warm</button>
             </div>
+            <button id="about-btn" class="ghost" type="button">About you</button>
             <button id="new-day" class="ghost">New session</button>
             <a id="new-person" class="ghost" href="/?fresh=1" target="_blank" rel="noopener">Start Session for Others</a>
         </div>
@@ -190,6 +191,99 @@
             </section>
         </aside>
     </main>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+        <form method="dialog" class="about-card" id="about-form">
+            <header class="about-head">
+                <p class="about-eyebrow">About you · about 30 seconds</p>
+                <h2 id="about-title">Tune the suggestions to you</h2>
+                <p class="meta">Every answer is optional, stays in this browser, and you can change it anytime from About you.</p>
+            </header>
+
+            <fieldset>
+                <legend>Out in the cold, you usually</legend>
+                <div class="picks">
+                        <label class="pick"><input type="radio" name="cold" value="runs_cold" /><span>Feel cold first</span></label>
+                        <label class="pick"><input type="radio" name="cold" value="average" /><span>About average</span></label>
+                        <label class="pick"><input type="radio" name="cold" value="runs_warm" /><span>Run warm</span></label>
+                </div>
+            </fieldset>
+
+            <section class="about-colors" aria-labelledby="about-colors-title">
+                <h3 id="about-colors-title">Your colors</h3>
+                <p class="meta">Three quick checks stylists use. It's a convention, not science, so it only nudges colors near your face and gold vs silver. The occasion and your vibe still come first.</p>
+                <fieldset>
+                    <legend>Which looks better on you?</legend>
+                    <div class="picks">
+                        <label class="pick"><input type="radio" name="metal" value="gold" /><span>Gold</span></label>
+                        <label class="pick"><input type="radio" name="metal" value="silver" /><span>Silver</span></label>
+                        <label class="pick"><input type="radio" name="metal" value="not_sure" /><span>Both / not sure</span></label>
+                    </div>
+                </fieldset>
+                <fieldset>
+                    <legend>In the sun, your skin</legend>
+                    <div class="picks">
+                        <label class="pick"><input type="radio" name="sun" value="tan" /><span>Tans easily</span></label>
+                        <label class="pick"><input type="radio" name="sun" value="burn" /><span>Burns or goes pink first</span></label>
+                        <label class="pick"><input type="radio" name="sun" value="not_sure" /><span>A bit of both</span></label>
+                    </div>
+                </fieldset>
+                <fieldset>
+                    <legend>Next to your face, which looks better?</legend>
+                    <div class="picks">
+                        <label class="pick"><input type="radio" name="white" value="cream" /><span>Cream or ivory</span></label>
+                        <label class="pick"><input type="radio" name="white" value="bright_white" /><span>Bright white</span></label>
+                        <label class="pick"><input type="radio" name="white" value="not_sure" /><span>Can't tell</span></label>
+                    </div>
+                </fieldset>
+                <div class="about-read">
+                    <p><span class="meta">Your read:</span> <b id="about-read">answer to see it</b></p>
+                    <div class="picks tight" role="radiogroup" aria-label="Change your undertone">
+                        <label class="pick"><input type="radio" name="undertone" value="warm" /><span>Warm</span></label>
+                        <label class="pick"><input type="radio" name="undertone" value="neutral" /><span>Neutral</span></label>
+                        <label class="pick"><input type="radio" name="undertone" value="cool" /><span>Cool</span></label>
+                    </div>
+                    <button type="button" id="about-guess" class="linkish">Or guess from my photo</button>
+                    <p id="about-guess-note" class="meta" aria-live="polite"></p>
+                </div>
+                <fieldset>
+                    <legend>Your hair against your skin</legend>
+                    <div class="picks">
+                        <label class="pick"><input type="radio" name="contrast" value="high" /><span>Very different</span></label>
+                        <label class="pick"><input type="radio" name="contrast" value="medium" /><span>Some difference</span></label>
+                        <label class="pick"><input type="radio" name="contrast" value="low" /><span>Close in shade</span></label>
+                    </div>
+                </fieldset>
+            </section>
+
+            <fieldset>
+                <legend>Your go-to vibe</legend>
+                <div class="picks">
+                        <label class="pick"><input type="radio" name="vibe" value="" /><span>No preference</span></label>
+                        <label class="pick"><input type="radio" name="vibe" value="minimal" /><span>Minimal</span></label>
+                        <label class="pick"><input type="radio" name="vibe" value="classic" /><span>Classic</span></label>
+                        <label class="pick"><input type="radio" name="vibe" value="glam" /><span>Glam</span></label>
+                        <label class="pick"><input type="radio" name="vibe" value="boho" /><span>Boho</span></label>
+                        <label class="pick"><input type="radio" name="vibe" value="edgy" /><span>Edgy</span></label>
+                        <label class="pick"><input type="radio" name="vibe" value="romantic" /><span>Romantic</span></label>
+                        <label class="pick"><input type="radio" name="vibe" value="sporty" /><span>Sporty</span></label>
+                        <label class="pick"><input type="radio" name="vibe" value="preppy" /><span>Preppy</span></label>
+                </div>
+            </fieldset>
+
+            <fieldset class="about-shop">
+                <legend>For shopping</legend>
+                <label>Size <input name="size" maxlength="20" placeholder="e.g. M or 8" autocomplete="off" /></label>
+                <label>Budget per piece, $ <input name="budget_max" type="number" min="1" step="1" placeholder="e.g. 80" /></label>
+                <label>Section <select name="department"><option value="">Any</option><option value="women">Women's</option><option value="men">Men's</option></select></label>
+            </fieldset>
+
+            <footer class="about-foot">
+                <button type="submit" value="skip" class="linkish">Skip for now</button>
+                <button type="submit" value="save" class="primary big">Save</button>
+            </footer>
+        </form>
+    </dialog>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/4.5.0/anime.umd.min.js"></script>
     <script src="/static/sky.js"></script>

@@ -11,6 +11,7 @@ from collections import Counter
 from . import style
 from .accessorize import FINISHING, finish_look
 from .catalog import INDOOR_SLOTS, clo, is_windproof, keeps_rain_out, slot, wear_limit, wet_retention
+from .profile import color_fit, for_me
 from .vibe import VIBES, vibe_fit
 
 UNDERWEAR_CLO = 0.04  # assumed, not tracked in the closet
@@ -126,14 +127,19 @@ def _evaluate(outfit: list[dict], summary: dict, occasion: str, with_style: bool
     return _add_style(result, outfit, occasion) if with_style else result
 
 
-def _add_style(result: dict, outfit: list[dict], occasion: str, vibe: str | None = None) -> dict:
-    """Add the style score (and the vibe fit, if a vibe is set). Both only ever raise the penalty."""
+def _add_style(result: dict, outfit: list[dict], occasion: str, vibe: str | None = None,
+               profile: dict | None = None) -> dict:
+    """Add the style score, the vibe fit and the fit with the user's colors. All only raise the penalty."""
     result["style"] = style.style_score(outfit, occasion)
     if result["style"] is not None:
         result["penalty"] += (10 - result["style"]["score"]) * STYLE_WEIGHT
     if vibe:
         result["vibe"] = vibe_fit(outfit, vibe)
         result["penalty"] += (1 - result["vibe"]["fit"]) * VIBE_WEIGHT
+    colors = color_fit(outfit, profile or {})
+    if colors:
+        result["colors"] = colors
+        result["penalty"] += colors["penalty"]
     return result
 
 
@@ -237,6 +243,8 @@ def build_outfit(session, occasion: str = "class", must_include: list[str] | Non
         return json.dumps({"error": f"occasion must be one of {list(OCCASIONS)}."})
     if vibe is not None and vibe not in VIBES:
         return json.dumps({"error": f"vibe must be one of {list(VIBES)}, or left out."})
+    profile = for_me(session, for_whom)
+    vibe = vibe or profile.get("vibe")  # a vibe named now wins over the saved go-to vibe
     must_include, exclude = must_include or [], exclude or []
     unknown = [i for i in must_include + exclude if i not in session.wardrobe]
     if unknown:
@@ -327,7 +335,7 @@ def build_outfit(session, occasion: str = "class", must_include: list[str] | Non
                     break
             if len(scored) >= MAX_STYLED:
                 break
-            _add_style(result, outfit, occasion, vibe)
+            _add_style(result, outfit, occasion, vibe, profile)
             scored.append((result, outfit))
             look = _look(outfit)
             if look not in best or result["penalty"] < best[look][0]["penalty"]:
@@ -350,7 +358,7 @@ def build_outfit(session, occasion: str = "class", must_include: list[str] | Non
     asked_finishing = [session.wardrobe[m] for m in must_include if slot(session.wardrobe[m]) in FINISHING]
     for result, outfit in _varied(scored):
         extras = _add_accessories(result, warm_extras, summary.get("outdoor_clo_ideal"))
-        extras += finish_look(outfit, finishing, occasion, vibe, asked_finishing)
+        extras += finish_look(outfit, finishing, occasion, vibe, asked_finishing, profile.get("undertone"))
         options.append({
             "items": [{"id": i["id"], "name": i["name"], "slot": slot(i), "clo": clo(i)} for i in outfit + extras],
             "indoor_clo": round(result["indoor"], 2),
@@ -361,6 +369,7 @@ def build_outfit(session, occasion: str = "class", must_include: list[str] | Non
             "notes": result["notes"],
             "style": result["style"],
             **({"vibe": result["vibe"]} if vibe else {}),
+            **({"your_colors": result["colors"]["reasons"]} if result.get("colors", {}).get("reasons") else {}),
         })
 
     session.last_outfit = [i["id"] for i in options[0]["items"]]
@@ -375,7 +384,13 @@ def build_outfit(session, occasion: str = "class", must_include: list[str] | Non
         "style_check": "on" if options[0]["style"] else "not built yet",
     }
     if vibe:
-        result["vibe"] = {"name": vibe, "means": VIBES[vibe]["about"]}
+        result["vibe"] = {"name": vibe, "means": VIBES[vibe]["about"],
+                          **({"from": "saved go-to vibe"} if vibe == profile.get("vibe") else {})}
+    if profile.get("undertone") in ("warm", "cool", "neutral") or profile.get("contrast") in ("high", "low"):
+        result["your_colors"] = {"undertone": profile.get("undertone", "unknown"),
+                                 "contrast": profile.get("contrast", "unknown"),
+                                 "note": "A soft nudge from About you, a styling convention and not a rule: "
+                                         "the weather, occasion and vibe come first."}
     if plan_mismatch:
         result["warning"] = plan_mismatch
     return json.dumps(result)

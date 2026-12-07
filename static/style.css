@@ -1202,3 +1202,69 @@ body.in-setup #composer { display: none; }
 .me-slot.busy button { pointer-events: none; opacity: 0.5; }
 @keyframes me-busy { 50% { opacity: 0.45; transform: scale(0.96); } }
 @media (prefers-reduced-motion: reduce) { .me-slot.busy .me-photo { animation: none; opacity: 0.6; } }
+
+/* ---------- About you ---------- */
+
+.about {
+    width: min(560px, calc(100vw - 24px));
+    max-height: min(86vh, 860px);
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--glass-strong);
+    backdrop-filter: blur(24px) saturate(1.3);
+    -webkit-backdrop-filter: blur(24px) saturate(1.3);
+    color: var(--ink);
+    box-shadow: 0 30px 80px rgba(14, 26, 43, 0.28);
+    overflow: hidden;
+}
+.about::backdrop { background: rgba(14, 26, 43, 0.35); backdrop-filter: blur(4px); }
+.about-card {
+    max-height: min(86vh, 860px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 22px 22px 0;
+    display: flex; flex-direction: column; gap: 16px;
+}
+.about-head h2 { margin: 2px 0 4px; font: 600 24px/1.15 var(--display); }
+.about-head .meta, .about .meta { margin: 0; font-size: 12.5px; color: var(--muted); }
+.about-eyebrow { margin: 0; font: 600 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.about fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.about legend { padding: 0; margin-bottom: 7px; font-weight: 600; font-size: 13.5px; }
+.about-colors {
+    display: flex; flex-direction: column; gap: 14px;
+    padding: 14px; border-radius: 16px; background: var(--chip); border: 1px solid var(--line);
+}
+.about-colors h3 { margin: 0; font: 600 17px/1.2 var(--display); }
+.picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick { position: relative; cursor: pointer; }
+.pick input { position: absolute; opacity: 0; pointer-events: none; }
+.pick span {
+    display: inline-block; padding: 7px 12px; border-radius: 999px;
+    border: 1px solid var(--line-strong); background: var(--glass);
+    font-size: 13px; transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.2s;
+}
+.pick:hover span { border-color: var(--accent); }
+.pick input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.pick input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.picks.tight .pick span { padding: 5px 11px; font-size: 12px; }
+.about-read { display: flex; flex-direction: column; gap: 7px; padding: 12px; border-radius: 12px; background: var(--glass); }
+.about-read p { margin: 0; font-size: 13px; }
+.about-read .linkish { align-self: flex-start; padding: 0; cursor: pointer; }
+.about-shop { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.about-shop label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); flex: 1 1 130px; }
+.about-shop input, .about-shop select {
+    font: 14px var(--text); color: var(--ink); padding: 8px 10px; border-radius: 10px;
+    border: 1px solid var(--line-strong); background: var(--glass); min-width: 0;
+}
+.about-foot {
+    position: sticky; bottom: 0; margin: 0 -22px; padding: 12px 22px 16px;
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--glass-strong);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--line);
+}
+.about-foot .linkish { cursor: pointer; }
+.about-foot .primary { margin-left: 0; }

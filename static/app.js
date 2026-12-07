@@ -1115,6 +1115,7 @@ function safeHttps(url) {
 async function sendMessage(text) {
     text = text.trim();
     if (!text && !pending.length) return;
+    await aboutBeforeFirstAsk();
     const intro = $("#intro");
     if (intro) {
         if (A) await finish(safeAnimate(intro, { opacity: 0, translateY: -20, filter: "blur(8px)", duration: 350, ease: "inQuad" }), 600);
@@ -1529,6 +1530,8 @@ inputEl.addEventListener("keydown", (e) => {
 document.querySelectorAll(".thermostat button").forEach((btn) => {
     btn.addEventListener("click", async () => {
         renderSensitivity(btn.dataset.level);
+        const a = savedAbout();
+        if (a) store(ABOUT_KEY, JSON.stringify({ ...a, cold_sensitivity: btn.dataset.level }));
         await fetch("/profile", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -1736,10 +1739,158 @@ function runPortal(setupDone) {
     $("#enter").focus({ preventScroll: true });
 }
 
+
+// ---------- About you ----------
+// A short questionnaire (cold sensitivity, colors, go-to vibe, shopping size and budget) that opens
+// once before the first suggestion. Answers live in this browser and are re-sent to a new server
+// session, so a restart or a new session doesn't lose them.
+
+const ABOUT_KEY = "layerlab-about";
+const QUIZ = { metal: { gold: "warm", silver: "cool" }, sun: { tan: "warm", burn: "cool" }, white: { cream: "warm", bright_white: "cool" } };
+let undertoneSource = "quiz"; // quiz | chosen | photo
+let aboutClosed = null;
+
+function addNote(text) {
+    const div = document.createElement("div");
+    div.className = "chat-note";
+    div.textContent = text;
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function savedAbout() {
+    try { return JSON.parse(load(ABOUT_KEY) || "null"); } catch (e) { return null; }
+}
+
+function quizRead(answers) {
+    const asked = Object.keys(QUIZ).filter((q) => answers[q]);
+    if (!asked.length) return null;
+    const votes = asked.map((q) => QUIZ[q][answers[q]]);
+    const warm = votes.filter((v) => v === "warm").length, cool = votes.filter((v) => v === "cool").length;
+    return warm >= 2 && warm > cool ? "warm" : cool >= 2 && cool > warm ? "cool" : "neutral";  // two of three agreeing
+}
+
+function aboutForm() { return $("#about-form"); }
+function setRadio(name, value) {
+    aboutForm().querySelectorAll(`input[name="${name}"]`).forEach((i) => { i.checked = i.value === (value ?? ""); });
+}
+function radioValue(name) {
+    return aboutForm().querySelector(`input[name="${name}"]:checked`)?.value ?? null;
+}
+
+function renderRead() {
+    const answers = Object.fromEntries(Object.keys(QUIZ).map((q) => [q, radioValue(q)]));
+    if (undertoneSource === "quiz") setRadio("undertone", quizRead(answers));
+    const tone = radioValue("undertone");
+    const words = { warm: "warm, so gold and cream, camel and olive near your face", cool: "cool, so silver and white, grey and navy near your face",
+        neutral: "neutral, so both metals and most shades work" };
+    const from = { quiz: "from your answers", chosen: "your pick", photo: "a low-confidence guess from your photo" }[undertoneSource];
+    $("#about-read").textContent = tone ? `${words[tone]} (${from})` : "answer to see it";
+}
+
+function fillAbout(a) {
+    a = a || {};
+    setRadio("cold", a.cold_sensitivity || document.querySelector('.thermostat button[aria-checked="true"]')?.dataset.level || "average");
+    for (const q of Object.keys(QUIZ)) setRadio(q, a.answers?.[q]);
+    undertoneSource = a.undertone_source && a.undertone_source !== "quiz" ? a.undertone_source : "quiz";
+    setRadio("undertone", undertoneSource === "quiz" ? null : a.undertone);
+    setRadio("contrast", a.contrast);
+    setRadio("vibe", a.vibe || "");
+    const f = aboutForm();
+    f.size.value = a.size || "";
+    f.budget_max.value = a.budget_max || "";
+    f.department.value = a.department || "";
+    $("#about-guess").hidden = !personPhotoId;
+    $("#about-guess-note").textContent = "";
+    renderRead();
+}
+
+function readAbout() {
+    const f = aboutForm();
+    const answers = Object.fromEntries(Object.keys(QUIZ).map((q) => [q, radioValue(q)]).filter(([, v]) => v));
+    const a = { cold_sensitivity: radioValue("cold") || "average", answers, contrast: radioValue("contrast") || "unknown",
+        vibe: radioValue("vibe") || "", size: f.size.value.trim(), department: f.department.value,
+        budget_max: Number(f.budget_max.value) || 0 };
+    if (undertoneSource !== "quiz" && radioValue("undertone")) {
+        a.undertone = radioValue("undertone");
+        a.undertone_source = undertoneSource;
+    }
+    return a;
+}
+
+async function sendAbout(a) {
+    const body = { session_id: sessionId, ...a };
+    if (!body.department) delete body.department;
+    const res = await fetch("/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return res.ok;
+}
+
+function openAbout() {
+    fillAbout(savedAbout());
+    const dlg = $("#about");
+    dlg.showModal();
+    dlg.querySelector(".about-card").scrollTop = 0;
+    if (A) safeAnimate(".about-card", { opacity: { from: 0 }, translateY: { from: 24 }, duration: 500, ease: "outExpo" });
+    return new Promise((resolve) => { aboutClosed = resolve; });
+}
+
+// Before the first suggestion: ask once (skippable), then carry on with what they sent.
+async function aboutBeforeFirstAsk() {
+    if (savedAbout() || load("layerlab-about-seen")) return;
+    await openAbout();
+}
+
+aboutForm().addEventListener("change", (e) => {
+    if (e.target.name === "undertone") undertoneSource = "chosen";
+    if (Object.keys(QUIZ).includes(e.target.name) && undertoneSource === "photo") undertoneSource = "quiz";
+    renderRead();
+});
+$("#about").addEventListener("close", async () => {
+    const dlg = $("#about");
+    store("layerlab-about-seen", "1");
+    if (dlg.returnValue === "save") {
+        const a = readAbout();
+        store(ABOUT_KEY, JSON.stringify(a));
+        renderSensitivity(a.cold_sensitivity);
+        await sendAbout(a).catch(() => {});
+        addNote("Saved About you. Suggestions now lean toward your colors and vibe; change it anytime.");
+    }
+    dlg.returnValue = "";
+    aboutClosed?.();
+    aboutClosed = null;
+});
+$("#about-btn").addEventListener("click", () => openAbout());
+$("#about-guess").addEventListener("click", async (e) => {
+    const btn = e.currentTarget, note = $("#about-guess-note");
+    btn.disabled = true;
+    note.textContent = "Looking at your photo...";
+    try {
+        const res = await fetch("/profile/guess", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ session_id: sessionId }) });
+        const g = await res.json();
+        if (!res.ok) throw new Error(g.detail || "The guess didn't work this time.");
+        if (g.undertone !== "unknown") { undertoneSource = "photo"; setRadio("undertone", g.undertone); }
+        if (g.contrast !== "unknown") setRadio("contrast", g.contrast);
+        renderRead();
+        note.textContent = g.undertone === "unknown" && g.contrast === "unknown"
+            ? "Couldn't tell from this photo (lighting changes a lot). Go with your answers."
+            : `Low-confidence guess: ${g.why} Change it if it feels off.`;
+    } catch (err) {
+        note.textContent = err.message;
+    } finally {
+        btn.disabled = false;
+    }
+});
+
 (async function init() {
     sessionId = load("layerlab-session");
     loadConditions();
-    const data = await refresh();
+    let data = await refresh();
+    // A new server session (restart, or the old one expired) starts blank: send the saved answers again.
+    const about = savedAbout(), p = data.profile || {};
+    if (about && p.undertone === "unknown" && p.contrast === "unknown" && !p.vibe && !Object.keys(p.answers || {}).length) {
+        if (await sendAbout(about).catch(() => false)) data = await refresh();
+    }
     document.fonts.ready.then(() => {
         const active = document.querySelector('.thermostat button[aria-checked="true"]');
         if (active) { thumbPlaced = false; renderSensitivity(active.dataset.level); }

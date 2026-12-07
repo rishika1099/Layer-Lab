@@ -27,6 +27,8 @@ class Session:
     setup_done: bool = False  # finished "Build your digital closet" (or chose the demo closet)
     last_pair: dict | None = None  # most recent pair_with piece, so shop_for knows what to match
     shopping: dict = field(default_factory=dict)  # budget_max, size, department, once the user gives them
+    profile: dict = field(default_factory=dict)  # About you: undertone, contrast, go-to vibe (tools/profile.py)
+    person_photo_original: str | None = None  # the photo as uploaded, before background cleanup
     places: dict = field(default_factory=dict)  # place_vibe results, so a place is looked up once
     shop_products: dict = field(default_factory=dict)  # shop_for results by id, so they can be tried on
     previews: list[str] = field(default_factory=list)  # ids of try-on images, oldest first
