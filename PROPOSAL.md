@@ -42,6 +42,9 @@ Due **Wed Oct 7, 11:59pm**. Team: Rishika (rishika1099), Shreya (shreyashetty2),
 | Try-on image (Gemini image model on Vertex AI), with a sample person for testing | done |
 | What goes with this piece (`pair_with`), Pair button on closet cards | done |
 | Shop for pieces that go with your clothes, within budget and size (`shop_for`) | done |
+| Dress for a named place: `place_vibe` and 8 vibes that steer outfits | done |
+| Jewelry, bags and belts that finish each look | done |
+| Your photo's background swapped for plain white before try-on | done |
 | Launch video with /brag | last day (Kshamaa) |
 
 ## Who owns what

@@ -21,6 +21,7 @@ from tools import TOOLS, run_tool
 from tools.catalog import GARMENTS, MATERIALS, clo, slot, wear_limit
 from tools.outfit import sync_laundry_status
 from tools.photos import PhotoError, open_image
+from tools.tryon import clean_background
 from tools.wardrobe import FITS, PATTERNS, RAIN, GarmentScanError, add_item, analyze_garment
 from tools.forecast import current_conditions
 
@@ -122,8 +123,17 @@ How to work:
   Attach a photo of Alex if you'd like to see it on her instead.") rather than describing it as if
   it shows the other person.
 - Use style_check when they ask if things go together.
+- When the user names where they're going ("dinner at Le Bernardin", "drinks at a rooftop bar in
+  Dumbo", "the MoMA"), call place_vibe first, then pass its occasion and vibe to build_outfit (or
+  pair_with). Open with one short line on what the place is like and its dress code. If they
+  describe a look in their own words ("something boho", "keep it minimal"), pass that vibe without
+  calling place_vibe.
+- build_outfit finishes each look with jewelry, a bag and a belt from the closet when it has them
+  (slots jewelry, bag, belt). Name them after the clothes, in one short phrase, e.g. "finish with
+  gold hoops and the black crossbody". These are never in take_off_indoors.
 - When they ask what goes with a piece, or how to style it ("what goes with my olive trousers?"),
   call pair_with. Name the best look, then the top match or two per slot with the short reason.
+  This works for jewelry and bags too ("what goes with my pearl earrings?").
   If they want to wear it today, plan_day_warmth then build_outfit with must_include instead.
 - If pair_with lists nothing_great_for, or they don't like their options or say they have nothing
   that works, offer to find something to buy. When they want that, call shop_for with what to look
@@ -304,6 +314,7 @@ class ItemRequest(BaseModel):
 class PhotoRequest(BaseModel):
     session_id: str
     image_id: str | None = None
+    clean_background: bool = True  # swap the background for plain white (the sample photo already is)
 
 
 class StartRequest(BaseModel):
@@ -470,8 +481,20 @@ def me_photo(request: PhotoRequest):
     _, session = get_session(request.session_id)
     if request.image_id and request.image_id not in session.images:
         raise HTTPException(404, "Upload the photo first.")
+    cleaned = False
+    if request.image_id and request.clean_background:
+        # The try-on preview keeps the photo's background, so a busy bedroom ends up behind every
+        # outfit. Replace it once with plain white, like the sample photo; if that fails, keep the
+        # original photo rather than making the user upload again.
+        try:
+            clean = clean_background(session.images[request.image_id][0])
+            clean_id = f"me_{secrets.token_hex(3)}"
+            session.images[clean_id] = (clean, "image/jpeg")
+            request.image_id, cleaned = clean_id, True
+        except Exception as e:
+            print(f"Background cleanup skipped: {type(e).__name__}")
     session.person_photo_id = request.image_id
-    return {"person_photo_id": session.person_photo_id}
+    return {"person_photo_id": session.person_photo_id, "cleaned": cleaned}
 
 
 @app.post("/wardrobe/status")

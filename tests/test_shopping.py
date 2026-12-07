@@ -72,7 +72,7 @@ FAKE = [
 def test_shop_filters_budget_and_bad_rows_and_ranks_by_style(session, monkeypatch):
     seen = {}
 
-    def fake_search(looking_for, goes_with, occasion, budget_max, size, department):
+    def fake_search(looking_for, goes_with, occasion, budget_max, size, department, vibe=None):
         seen.update(looking_for=looking_for, goes_with=[i["name"] for i in goes_with], budget=budget_max,
                     size=size, department=department)
         return FAKE, ["dsw.com"]

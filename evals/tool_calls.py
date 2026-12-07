@@ -63,6 +63,11 @@ CASES = [
     ("Find me ankle boots under $90 in women's size 8 that go with my brown pleated maxi skirt.",
      lambda c: any(x["name"] == "shop_for" and x["args"].get("budget_max") == 90 and str(x["args"].get("size")) == "8"
                    for x in c)),
+    ("I'm having dinner at Le Bernardin tonight at 7, it's a 10 minute walk. What should I wear?",
+     lambda c: before(c, "place_vibe", "build_outfit")
+     and any(x["name"] == "build_outfit" and x["args"].get("vibe") for x in c)),
+    ("What goes with my pearl earrings?",
+     lambda c: "pair_with" in names(c)),
 ]
 
 

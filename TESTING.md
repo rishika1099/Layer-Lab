@@ -91,7 +91,7 @@ Do these on the live URL. Each takes a few minutes.
 ## Before submitting
 
 - [x] `uv run pytest` passes (98/98 as of Oct 7, offline, this environment)
-- [ ] `uv run python evals/tool_calls.py` passes 14/14 (needs Gemini credentials - not run in this environment)
+- [x] `uv run python evals/tool_calls.py` passes 18/18 (run Dec 7, 2026)
 - [ ] Manual checks 1 to 5 done
 - [ ] All seven README queries (the original three, plus the multi-person/day one and the three new
       wardrobe_insights ones added Oct 7) work on the live URL from a clean browser profile

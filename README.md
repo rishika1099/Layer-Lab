@@ -13,7 +13,18 @@ to class at 9, sit in class until 1, wait for the bus"), and Layer Lab:
    skipping anything in the laundry and warning about rain and wind.
 
 **See it on you:** add a full-body photo under "Your layers" (or use the built-in sample photo of a
-fictional, AI-generated person), ask for an outfit, then click "See it on me".
+fictional, AI-generated person), ask for an outfit, then click "See it on me". Your photo's
+background is swapped for plain white first (Gemini image model), so the outfit stands out.
+
+**Dress for the place:** name where you're going ("dinner at Le Bernardin", "House of Yes") and
+Layer Lab looks it up with a live web search, works out its dress code and vibe (minimal, classic,
+glam, boho, edgy, romantic, sporty or preppy), and leans the outfit toward it. You can also just
+ask for a vibe ("something boho").
+
+**Jewelry and accessories:** earrings, necklaces, bracelets, watches, bags and belts live in the
+closet too. They add no warmth, so they're picked after the outfit to finish it: a backpack for
+class, a tote for an interview, a small bag for dinner; one piece of jewelry for class, up to three
+for a party, metals matched; a belt only with trousers or jeans, matched to the shoes.
 
 **Share your closet:** ask for an outfit "for me and my roommate" to plan for a second person who
 shares the same physical clothes: Layer Lab won't double-book a top, pair of pants or dress
@@ -44,7 +55,7 @@ IEOR 4570 Project 1. Team: Rishika, Shreya, Kshamaa.
   warmth model (`plan_day_warmth`, clo math, indoor vs outdoor, NYC heat-law temperatures); the
   outfit builder's ranking (warmth, rain, wind, occasion, variety across the three options);
   forecast and weather-alert tools; comfort feedback; photo scanning (`scan_garment`) and
-  onboarding; `try_on_outfit` and the sample model; `pair_with` and `shop_for`; **the whole frontend**: the bedroom-window
+  onboarding; `try_on_outfit` and the sample model; `pair_with`, `shop_for`, `place_vibe`, vibes, jewelry and accessories, and the photo background cleanup; **the whole frontend**: the bedroom-window
   intro, live weather sky, glass panels, anime.js motion, closet sections with swipe-to-laundry,
   the 3D layer view, mobile layout; the 56-piece demo closet and its photos; Cloud Run deploy with
   continuous deploy and IAP; tests, evals and the architecture diagram.
@@ -62,10 +73,10 @@ IEOR 4570 Project 1. Team: Rishika, Shreya, Kshamaa.
 
 ## Sample queries
 
-A demo closet of 56 pieces is loaded in every new session, so all nine of these work without
+A demo closet of 68 pieces is loaded in every new session, so all eleven of these work without
 uploading anything. Each piece has an AI-generated product-style photo (an illustration of the
 demo data, not a real product), and the closet is grouped into sections: tops, knits and layers,
-coats and jackets, bottoms, dresses, shoes, extras. The expected tool calls under each query are
+coats and jackets, bottoms, dresses, shoes, extras, jewelry and bags. The expected tool calls under each query are
 there so graders can tell at a glance whether the agent did the right thing; the page itself
 shows the same calls, with names/args/results, above every answer.
 
@@ -91,6 +102,10 @@ shows the same calls, with names/args/results, above every answer.
    Expected: `pair_with`. The answer shows the best look as a row of closet photos.
 9. `I don't love those shoes. Find me ankle boots under $90 in women's size 8 that go with my brown pleated maxi skirt.`
    Expected: `shop_for` (budget 90, size 8). The answer shows product cards from a live web search.
+10. `I'm having dinner at Le Bernardin tonight at 7, it's a 10 minute walk. What should I wear?`
+    Expected: `place_vibe` → `plan_day_warmth` → `build_outfit` (occasion `dinner`, a `vibe`), with jewelry and a bag in the look.
+11. `What goes with my pearl earrings?`
+    Expected: `pair_with`.
 
 ## Tools
 
@@ -101,13 +116,14 @@ shows the same calls, with names/args/results, above every answer.
 | `plan_day_warmth` | Rishika, Shreya | Clothing warmth needed per segment of the day, indoor vs outdoor, with a layering plan and any active alerts (Shreya added the `cold_sensitivity` override, for planning a second person sharing the closet) |
 | `set_cold_sensitivity` | Rishika | Remembers whether the user runs cold, average or warm |
 | `record_comfort_feedback` | Rishika | Learns from how an outfit felt ("I was freezing"): nudges future plans 0.1 clo warmer or cooler, up to 0.3 |
-| `build_outfit` | Rishika, Shreya | Ranks outfits from the closet against the plan (warmth, rain, wind, occasion, laundry); Shreya added the shared-closet `for_whom` filter so one person's current pick isn't offered to another |
+| `build_outfit` | Rishika, Shreya | Ranks outfits from the closet against the plan (warmth, rain, wind, occasion, laundry, and an optional vibe), then finishes each with jewelry, a bag and a belt (`tools/accessorize.py`); Shreya added the shared-closet `for_whom` filter so one person's current pick isn't offered to another |
 | `list_wardrobe` / `update_wardrobe` | Rishika, Shreya | Shows the closet; marks items worn, clean or in the laundry. Shreya added automatic laundry at each item's wear limit (per garment type in `garments.csv`), multi-person `worn_by` claiming, owned quantity with partial laundry, and `worn_for` day tags |
 | `scan_garment` | Rishika (reviewed and tested by Shreya) | Adds clothes from a photo with Gemini vision, reading the care label for the exact fiber mix; every field is validated against fixed lists. Sample photos: `data/demo_photos/` |
 | `style_check` | Kshamaa | Scores whether an outfit goes together: color, shape, pattern, occasion |
 | `try_on_outfit` | Rishika | Shows the user wearing the outfit: one generated image from their photo, their garment photos and the outfit list (Gemini image model on Vertex AI) |
 | `pair_with` | Rishika | What goes with one piece (from the closet, or one you're thinking of buying): ranks the other clean pieces per slot by `style_score`, builds the best complete look around it, and flags slots where nothing in the closet goes well |
 | `shop_for` | Rishika | Real pieces to buy that go with your clothes, within budget and size: Gemini with Google Search finds candidates, then each is checked (price, type, color) and ranked by `style_score` against your pieces. Links open a shopping search for the exact product, since URLs a model writes out aren't reliable. Budget, size and department are remembered for the session |
+| `place_vibe` | Rishika | Looks up a named place with a search-grounded Gemini call (what it is, its dress code and aesthetic) and maps it onto an occasion and one of 8 vibes, each a short explainable rule set (tones, garment types that carry it or fight it, prints, metal). `build_outfit`, `pair_with` and `shop_for` take the vibe |
 | `suggest_wardrobe_gaps` | Shreya | Flags closet coverage gaps against the current plan: a missing waterproof or windproof coat, no shoes at all, or not enough warmth available even stacking every layer. Reasons about what's missing, not just what to pick |
 | `plan_laundry` | Shreya | How many clean units are left in each clothing category and which are running low, so laundry happens before something actually runs out, not after |
 | `wardrobe_stats` | Shreya | Lifetime wear counts: the most-worn items and ones never worn once, tracked separately from the current wash cycle's wear count |
@@ -153,7 +169,7 @@ The animated sky ports the WebGL shader from [Originkit](https://www.originkit.d
 The full plan, mapped to the grading rubric with the latest live results, is in [TESTING.md](TESTING.md).
 
 - `uv run pytest`: offline checks of the warmth model (including the ISO 7730 PMV reference values) and the outfit builder.
-- `uv run python evals/tool_calls.py`: 14 real prompts through the agent, checking it calls the right tools in the right order (needs Gemini credentials).
+- `uv run python evals/tool_calls.py`: 18 real prompts through the agent, checking it calls the right tools in the right order (needs Gemini credentials).
 
 ## Security
 

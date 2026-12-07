@@ -123,7 +123,20 @@ def test_add_clothes_endpoints(monkeypatch):
     assert client.delete(f"/wardrobe/item?session_id={sid}&item_id=tee-white").status_code == 404  # demo items stay
     assert client.delete(f"/wardrobe/item?session_id={sid}&item_id={saved['id']}").status_code == 200
 
-    assert client.post("/me/photo", json={"session_id": sid, "image_id": up["image_id"]}).json()["person_photo_id"] == up["image_id"]
+    # Your photo: the background is swapped for white (a new image), or kept if that fails.
+    monkeypatch.setattr(app_module, "clean_background", lambda photo: b"clean")
+    saved_me = client.post("/me/photo", json={"session_id": sid, "image_id": up["image_id"]}).json()
+    assert saved_me["cleaned"] and saved_me["person_photo_id"].startswith("me_")
+    assert client.get(f"/image/{sid}/{saved_me['person_photo_id']}").content == b"clean"
+
+    def broken(photo):
+        raise RuntimeError("rate limited")
+
+    monkeypatch.setattr(app_module, "clean_background", broken)
+    kept = client.post("/me/photo", json={"session_id": sid, "image_id": up["image_id"]}).json()
+    assert kept == {"person_photo_id": up["image_id"], "cleaned": False}
+    sample = client.post("/me/photo", json={"session_id": sid, "image_id": up["image_id"], "clean_background": False})
+    assert sample.json() == {"person_photo_id": up["image_id"], "cleaned": False}
     assert {g["type"] for g in client.get("/catalog").json()["garments"]} >= {"jeans", "down_parka"}
 
 
@@ -174,7 +187,7 @@ def test_closet_setup_starts_empty_and_borrows_missing_basics():
     assert borrowed == ["White cotton tee", "Black down parka", "Brown leather boots"]  # jeans cover "bottom"
     state = client.get(f"/wardrobe?session_id={sid}").json()
     assert state["setup_done"] is True and len(state["items"]) == 4
-    assert client.post("/wardrobe/start", json={"session_id": sid, "mode": "demo"}).json()["items"] == 56
+    assert client.post("/wardrobe/start", json={"session_id": sid, "mode": "demo"}).json()["items"] == 68
     assert client.post("/wardrobe/start", json={"session_id": sid, "mode": "nope"}).status_code == 400
 
 
@@ -190,7 +203,7 @@ def test_demo_closet_photos_exist_and_are_served():
     client = TestClient(app_module.app)
     items = client.get("/wardrobe").json()["items"]
     with_photo = [i for i in items if i["photo_url"]]
-    assert len(with_photo) == len(items) == 56  # every demo piece has a photo
+    assert len(with_photo) == len(items) == 68  # every demo piece has a photo
     for item in with_photo:
         assert item["photo_url"].startswith("/static/closet/")
         assert (app_module.STATIC / item["photo_url"].removeprefix("/static/").split("?")[0]).is_file(), item["id"]

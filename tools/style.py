@@ -51,7 +51,12 @@ OCCASION_PHRASE = {"everyday": "everyday wear", "class": "class", "date": "a dat
 WEIGHT = {"top": 1.0, "mid": 1.0, "outer": 1.0, "bottom": 1.0, "dress": 1.0,
           "under": 0.5, "legs": 0.5, "shoes": 0.5, "accent": 0.5}
 SLOT_ROLE = {"mid_top": "mid", "outer": "outer", "bottom": "bottom", "one_piece": "dress",
-             "shoes": "shoes", "head": "accent", "hands": "accent", "neck": "accent"}
+             "shoes": "shoes", "head": "accent", "hands": "accent", "neck": "accent",
+             "jewelry": "accent", "bag": "accent", "belt": "accent"}
+# Gold and silver go with everything, like a neutral. A piece with no "metal" field (e.g. scanned
+# from a photo) is read from its color: warm yellow-browns are gold, greys and whites are silver.
+METALS = {"gold", "silver", "rose gold"}
+GOLD_TONES = {"yellow", "orange", "camel", "cream", "brown"}
 
 SKIRTS = {"skirt_thin", "skirt_thick", "long_skirt"}
 DENIM = {"jeans", "denim_jacket"}
@@ -130,6 +135,12 @@ def _pieces(outfit: list[dict]) -> tuple[Piece, ...]:
         garment_type = item.get("garment_type", "")
         denim = garment_type in DENIM or "denim" in (item.get("materials") or {})
         tone, hue, chroma = _tone(item.get("color"), denim)
+        if slot == "jewelry":
+            metal = item.get("metal")
+            if metal is None:
+                metal = "gold" if tone in GOLD_TONES else "silver" if hue is None else None
+            if metal in METALS:
+                tone, hue = metal, None
         formality = item.get("formality")
         pieces.append(Piece(
             name=str(item.get("name") or garment_type.replace("_", " ")),

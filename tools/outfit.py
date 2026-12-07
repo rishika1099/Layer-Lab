@@ -9,7 +9,9 @@ import json
 from collections import Counter
 
 from . import style
+from .accessorize import FINISHING, finish_look
 from .catalog import INDOOR_SLOTS, clo, is_windproof, keeps_rain_out, slot, wear_limit, wet_retention
+from .vibe import VIBES, vibe_fit
 
 UNDERWEAR_CLO = 0.04  # assumed, not tracked in the closet
 BARE_LEG_TYPES = {"skirt_thin", "skirt_thick", "dress_thin", "dress_thick", "shorts"}
@@ -18,6 +20,7 @@ VARIETY_SLACK = 0.2  # penalty an option may give up to repeat fewer pieces from
 VARIETY_WINDOW = 4000  # how far down the ranking to look for that
 MAX_STYLED = 40000  # most outfits to style-score in one search
 STYLE_WEIGHT = 0.25  # penalty per style point lost (out of 10)
+VIBE_WEIGHT = 1.0  # penalty for an outfit that doesn't fit the vibe at all (fit 0); none at fit 1
 SHORT_JACKETS = {"denim_jacket", "bomber_jacket", "leather_jacket"}
 OCCASIONS = {"everyday": 1, "class": 1, "date": 2, "dinner": 2, "party": 2, "work": 2, "interview": 3}  # minimum formality
 WINDY_MPH = 12
@@ -123,11 +126,14 @@ def _evaluate(outfit: list[dict], summary: dict, occasion: str, with_style: bool
     return _add_style(result, outfit, occasion) if with_style else result
 
 
-def _add_style(result: dict, outfit: list[dict], occasion: str) -> dict:
-    """Add the style score to an evaluated outfit. It only ever raises the penalty."""
+def _add_style(result: dict, outfit: list[dict], occasion: str, vibe: str | None = None) -> dict:
+    """Add the style score (and the vibe fit, if a vibe is set). Both only ever raise the penalty."""
     result["style"] = style.style_score(outfit, occasion)
     if result["style"] is not None:
         result["penalty"] += (10 - result["style"]["score"]) * STYLE_WEIGHT
+    if vibe:
+        result["vibe"] = vibe_fit(outfit, vibe)
+        result["penalty"] += (1 - result["vibe"]["fit"]) * VIBE_WEIGHT
     return result
 
 
@@ -194,7 +200,7 @@ def _fit(value: float, lo: float | None, hi: float | None) -> str:
 
 
 def build_outfit(session, occasion: str = "class", must_include: list[str] | None = None,
-                  exclude: list[str] | None = None, for_whom: str | None = None) -> str:
+                  exclude: list[str] | None = None, for_whom: str | None = None, vibe: str | None = None) -> str:
     """Rank outfits from the closet against the most recent plan_day_warmth result.
 
     for_whom names who this outfit is for (e.g. "me" or a friend's name), only needed when more
@@ -229,6 +235,8 @@ def build_outfit(session, occasion: str = "class", must_include: list[str] | Non
         return json.dumps({"error": "No day plan yet. Call plan_day_warmth with the user's schedule first."})
     if occasion not in OCCASIONS:
         return json.dumps({"error": f"occasion must be one of {list(OCCASIONS)}."})
+    if vibe is not None and vibe not in VIBES:
+        return json.dumps({"error": f"vibe must be one of {list(VIBES)}, or left out."})
     must_include, exclude = must_include or [], exclude or []
     unknown = [i for i in must_include + exclude if i not in session.wardrobe]
     if unknown:
@@ -293,9 +301,10 @@ def build_outfit(session, occasion: str = "class", must_include: list[str] | Non
         avoid = set(exclude) | set(avoid_these)
         available = [i for i in session.wardrobe.values()
                      if i["status"] != "in_laundry" and i["id"] not in avoid and not _claimed_by_someone_else(i)]
-        wearable = [i for i in available if slot(i) not in ("head", "hands", "neck")]
-        accessories = [i for i in available if slot(i) in ("head", "hands", "neck")]
-        needed = {m for m in must_include if slot(session.wardrobe[m]) not in ("head", "hands", "neck")}
+        wearable = [i for i in available if slot(i) not in ("head", "hands", "neck") and slot(i) not in FINISHING]
+        accessories = [i for i in available if slot(i) in ("head", "hands", "neck") or slot(i) in FINISHING]
+        needed = {m for m in must_include
+                  if slot(session.wardrobe[m]) not in ("head", "hands", "neck") and slot(session.wardrobe[m]) not in FINISHING}
         # Socks barely change the numbers (0.03 against 0.06 clo), so pick the pair up front
         # rather than trying every outfit with each: the warmest on a cold day, else the lightest.
         socks = [i for i in wearable if slot(i) == "socks"]
@@ -318,7 +327,7 @@ def build_outfit(session, occasion: str = "class", must_include: list[str] | Non
                     break
             if len(scored) >= MAX_STYLED:
                 break
-            _add_style(result, outfit, occasion)
+            _add_style(result, outfit, occasion, vibe)
             scored.append((result, outfit))
             look = _look(outfit)
             if look not in best or result["penalty"] < best[look][0]["penalty"]:
@@ -336,8 +345,12 @@ def build_outfit(session, occasion: str = "class", must_include: list[str] | Non
     scored.sort(key=lambda pair: pair[0]["penalty"])
 
     options = []
+    warm_extras = [i for i in accessories if slot(i) not in FINISHING]
+    finishing = [i for i in accessories if slot(i) in FINISHING]
+    asked_finishing = [session.wardrobe[m] for m in must_include if slot(session.wardrobe[m]) in FINISHING]
     for result, outfit in _varied(scored):
-        extras = _add_accessories(result, accessories, summary.get("outdoor_clo_ideal"))
+        extras = _add_accessories(result, warm_extras, summary.get("outdoor_clo_ideal"))
+        extras += finish_look(outfit, finishing, occasion, vibe, asked_finishing)
         options.append({
             "items": [{"id": i["id"], "name": i["name"], "slot": slot(i), "clo": clo(i)} for i in outfit + extras],
             "indoor_clo": round(result["indoor"], 2),
@@ -347,6 +360,7 @@ def build_outfit(session, occasion: str = "class", must_include: list[str] | Non
             "take_off_indoors": [i["name"] for i in outfit + extras if slot(i) in ("outer", "head", "hands", "neck")],
             "notes": result["notes"],
             "style": result["style"],
+            **({"vibe": result["vibe"]} if vibe else {}),
         })
 
     session.last_outfit = [i["id"] for i in options[0]["items"]]
@@ -360,6 +374,8 @@ def build_outfit(session, occasion: str = "class", must_include: list[str] | Non
         "claimed_by_someone_else": claimed,
         "style_check": "on" if options[0]["style"] else "not built yet",
     }
+    if vibe:
+        result["vibe"] = {"name": vibe, "means": VIBES[vibe]["about"]}
     if plan_mismatch:
         result["warning"] = plan_mismatch
     return json.dumps(result)
@@ -466,7 +482,8 @@ def update_wardrobe(session, item_ids: list[str], status: str, worn_by: str | No
     return json.dumps(result)
 
 
-_SLOTS = ["base_top", "mid_top", "outer", "bottom", "one_piece", "legwear", "socks", "shoes", "head", "hands", "neck"]
+_SLOTS = ["base_top", "mid_top", "outer", "bottom", "one_piece", "legwear", "socks", "shoes", "head", "hands", "neck",
+          "jewelry", "bag", "belt"]
 
 TOOLS = [
     {
@@ -476,7 +493,8 @@ TOOLS = [
             "description": (
                 "Pick the best outfits from the user's closet for the most recent plan_day_warmth result. "
                 "Skips items in the laundry, checks warmth indoors and outdoors, accounts for rain and wind, "
-                "and adds gloves/hat/scarf if needed. Returns up to 3 ranked options. "
+                "and adds gloves/hat/scarf if needed, then finishes each look with jewelry, a bag and a belt "
+                "from the closet to suit the occasion (and vibe). Returns up to 3 ranked options. "
                 "Always call plan_day_warmth first. For a shared closet, pass for_whom: a top, bottom, dress, "
                 "legwear or sock someone else already has on is left out, and this call also automatically "
                 "steers away from every item (any slot, including coats and shoes - a single pair of boots "
@@ -488,6 +506,9 @@ TOOLS = [
                 "type": "object",
                 "properties": {
                     "occasion": {"type": "string", "enum": list(OCCASIONS), "description": "What the day is for. Defaults to 'class'."},
+                    "vibe": {"type": "string", "enum": list(VIBES),
+                             "description": "Aesthetic to lean toward, from place_vibe or the user's own words "
+                                            "('something boho', 'keep it minimal'). Leave out otherwise."},
                     "must_include": {"type": "array", "items": {"type": "string"},
                                      "description": "Item ids the user wants to wear, e.g. ['skirt-maxi']."},
                     "exclude": {"type": "array", "items": {"type": "string"},

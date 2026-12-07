@@ -684,7 +684,9 @@ body.in-setup #composer { display: none; }
 .layer .slot { font: 500 10px/1 var(--mono); opacity: 0.7; text-transform: uppercase; letter-spacing: 0.08em; margin-left: auto; }
 .layer small { font: 500 11px/1 var(--mono); opacity: 0.85; }
 .extras { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.extras span { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: var(--chip); border: 1px solid var(--line); }
+.extras span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 5px 10px; border-radius: 999px; background: var(--chip); border: 1px solid var(--line); }
+.extras span:has(img) { padding-left: 4px; }
+.extras img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: #f1ece3; }
 
 .gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .gauge { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
@@ -1186,3 +1188,9 @@ body.in-setup #composer { display: none; }
     font: 600 11px/1 var(--text); color: var(--accent); }
 .shop-go svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; }
 .shop-note { margin-top: 8px; font: 500 10.5px/1.4 var(--mono); color: var(--soft); }
+
+/* While the photo's background is being cleaned: a soft pulse on the thumbnail. */
+.me-slot.busy .me-photo { animation: me-busy 1.2s ease-in-out infinite; }
+.me-slot.busy button { pointer-events: none; opacity: 0.5; }
+@keyframes me-busy { 50% { opacity: 0.45; transform: scale(0.96); } }
+@media (prefers-reduced-motion: reduce) { .me-slot.busy .me-photo { animation: none; opacity: 0.6; } }

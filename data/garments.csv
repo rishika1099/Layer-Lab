@@ -38,3 +38,12 @@ boots,shoes,0.10,15,ASHRAE 55 (boots)
 beanie,head,0.05,5,estimate
 gloves,hands,0.05,5,estimate
 scarf,neck,0.05,5,estimate
+earrings,jewelry,0,999,not clothing: no warmth
+necklace,jewelry,0,999,not clothing: no warmth
+bracelet,jewelry,0,999,not clothing: no warmth
+ring,jewelry,0,999,not clothing: no warmth
+watch,jewelry,0,999,not clothing: no warmth
+handbag,bag,0,999,not clothing: no warmth
+tote_bag,bag,0,999,not clothing: no warmth
+backpack,bag,0,999,not clothing: no warmth
+belt,belt,0,999,not clothing: no warmth

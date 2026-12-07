@@ -154,6 +154,9 @@ const SHAPES = {
     head: "M8 25 Q8 9 20 9 Q32 9 32 25Z M7 25 L33 25 L33 31 L7 31Z",
     hands: "M12 36 L12 18 L14 10 L17 10 L17 17 L18 8 L21 8 L21 17 L22 9 L25 9 L25 18 L27 12 L30 13 L28 26 L27 36Z",
     neck: "M8 10 Q20 18 32 10 L32 16 Q20 24 8 16Z M22 18 L27 36 L21 36 L18 20Z",
+    jewelry: "M8 7 Q20 31 32 7 L29 7 Q20 26 11 7Z M16 29 A4 4 0 1 0 24 29 A4 4 0 1 0 16 29Z",
+    bag: "M8 16 L32 16 L34 35 L6 35Z M14 16 L14 12 Q14 6 20 6 Q26 6 26 12 L26 16 L23 16 L23 12 Q23 9 20 9 Q17 9 17 12 L17 16Z",
+    belt: "M3 17 L37 17 L37 23 L3 23Z M15 14 L25 14 L25 26 L15 26Z",
 };
 function garmentSvg(item) {
     const isSkirt = /skirt/.test(item.garment_type || "");
@@ -419,6 +422,7 @@ const SECTIONS = [
     ["dresses", "Dresses", ["one_piece"]],
     ["shoes", "Shoes", ["shoes"]],
     ["extras", "Extras", ["legwear", "socks", "head", "neck", "hands"]],
+    ["accessories", "Jewelry & bags", ["jewelry", "bag", "belt"]],
 ];
 let closetSection = "all";
 let lastSelected = [];
@@ -444,7 +448,7 @@ function closetCell(item, selectedIds) {
     // says how many are clean once some are in the laundry.
     const qtyBubble = qty > 1 ? `<span class="qty-bubble" aria-label="You own ${qty}">${qty}</span>` : "";
     const qtyBadge = qty > 1 && dirty ? `<span class="qty-note">${qty - dirty} of ${qty} clean</span>` : "";
-    btn.innerHTML = `${tagRow}${qtyBubble}${visual}<div>${escapeHtml(item.name)}</div>${qtyBadge}<span class="clo">${item.clo} clo</span>`;
+    btn.innerHTML = `${tagRow}${qtyBubble}${visual}<div>${escapeHtml(item.name)}</div>${qtyBadge}<span class="clo">${item.clo > 0 ? `${item.clo} clo` : "finishing"}</span>`;
     btn.addEventListener("click", () => { if (!btn.dataset.swiped) toggleLaundry(item, btn); });
     attachSwipe(btn, item);
     attachSpotlight(btn, 14);
@@ -765,7 +769,7 @@ function renderOptionDetail(entry, section, animate) {
         <div class="fit-grid">
             <div>
                 <div class="stack">${layers}</div>
-                ${extras.length ? `<div class="extras">${extras.map((i) => `<span>+ ${escapeHtml(i.name)}</span>`).join("")}</div>` : ""}
+                ${extras.length ? `<div class="extras">${extras.map((i) => `<span>${byId[i.id]?.photo_url ? `<img src="${byId[i.id].photo_url}" alt="">` : "+ "}${escapeHtml(i.name)}</span>`).join("")}</div>` : ""}
             </div>
             <div class="gauges">
                 ${gauge("Outdoors", option.outdoor_clo, t.outdoor_clo_ideal, option.outdoors)}
@@ -1406,7 +1410,7 @@ function renderMe() {
     const hasOutfit = outfitEntries.size > 0;
     $("#me-try").hidden = !(personPhotoId && hasOutfit);
     $("#me-note").textContent = !personPhotoId
-        ? "Add a full-body photo, facing the camera, to see outfits on you. It is sent to Google's image model to make the preview and kept only for this session."
+        ? "Add a full-body photo, facing the camera, to see outfits on you. It is sent to Google's image model, which swaps the background for plain white and makes the previews; it's kept only for this session."
         : hasOutfit ? "Ready. See the outfit above on you; it takes about 15 seconds."
         : "Saved for this session. Ask for an outfit, then see it on you.";
 }
@@ -1443,14 +1447,29 @@ $("#me-try").addEventListener("click", () => {
     sendMessage(`${base}${who}${when}.`);
 });
 
-async function setMe(imageId) {
-    const res = await fetch("/me/photo", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: sessionId, image_id: imageId }),
-    });
-    if (res.ok) personPhotoId = (await res.json()).person_photo_id;
+async function setMe(imageId, clean = false) {
+    const note = $("#me-note"), slot = $("#me-slot");
+    if (clean) {
+        note.textContent = "Cleaning up the background...";
+        slot.classList.add("busy");
+    }
+    let result = {};
+    try {
+        const res = await fetch("/me/photo", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ session_id: sessionId, image_id: imageId, clean_background: clean }),
+        });
+        if (res.ok) result = await res.json();
+        personPhotoId = res.ok ? result.person_photo_id : personPhotoId;
+    } finally {
+        slot.classList.remove("busy");
+    }
     renderMe();
+    if (clean && personPhotoId) {
+        note.textContent = result.cleaned ? "Background swapped for plain white, so outfits stand out."
+            : "Saved. The background couldn't be cleaned this time, so it's kept as is.";
+    }
     if (A && personPhotoId) safeAnimate("#me-photo", { scale: { from: 0.7 }, duration: 700, ease: "outBack(2)" });
 }
 
@@ -1459,7 +1478,7 @@ $("#me-input").addEventListener("change", async (e) => {
     e.target.value = "";
     if (!f) return;
     try {
-        await setMe((await uploadFile(f)).image_id);
+        await setMe((await uploadFile(f)).image_id, true);
     } catch (err) {
         $("#me-note").textContent = err.message;
     }
