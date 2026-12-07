@@ -55,8 +55,8 @@ def test_color_fit_is_a_small_nudge_with_plain_reasons(session):
     warm = color_fit(look, {"undertone": "warm"})
     assert warm["penalty"] == 0 and "suits your warm coloring" in warm["reasons"][0]
     cool = color_fit(look, {"undertone": "cool"})
-    assert 0 < cool["penalty"] <= 0.3 and "warmer than your coloring" in cool["reasons"][0]
-    assert not any(word in " ".join(cool["reasons"]) for word in ("wrong", "bad", "never"))
+    assert 0 < cool["penalty"] <= 0.3 and "would glow with a cool-toned scarf or silver jewelry" in cool["reasons"][0]
+    assert not any(word in " ".join(cool["reasons"]) for word in ("wrong", "bad", "never", "than your"))
 
 
 def test_undertone_picks_the_jewelry_metal_unless_a_vibe_says_otherwise(session):
@@ -121,38 +121,48 @@ def test_goal_rules_give_reasons_and_small_penalties(session):
     goal_fit = profile.goal_fit
     assert goal_fit([w["hoodie-grey"], w["trousers-black"]], []) is None
 
-    hidden = goal_fit([w["hoodie-grey"], w["trousers-black"], w["boots-chelsea"]], ["define_waist"])
-    belted = goal_fit([w["hoodie-grey"], w["trousers-black"], w["boots-chelsea"], w["belt-black-leather"]], ["define_waist"])
-    assert hidden["penalty"] == profile.NUDGE and "add a belt" in hidden["reasons"][0]
-    assert belted["penalty"] == 0 and "marks your waist" in belted["reasons"][0]
+    hidden = goal_fit([w["hoodie-grey"], w["trousers-black"], w["boots-chelsea"]], ["waist_defining"])
+    belted = goal_fit([w["hoodie-grey"], w["trousers-black"], w["boots-chelsea"], w["belt-black-leather"]], ["waist_defining"])
+    assert hidden["penalty"] == profile.NUDGE and "adding a belt would give it a lovely shape" in hidden["reasons"][0]
+    assert belted["penalty"] == 0 and "lovely shape" in belted["reasons"][0]
 
-    long_line = goal_fit([w["tee-white"], w["trousers-black"], w["boots-chelsea"]], ["lengthen_legs"])
-    broken = goal_fit([w["tee-white"], w["trousers-black"], w["sneakers-white"]], ["lengthen_legs"])
-    assert long_line["penalty"] == 0 and "one long line" in long_line["reasons"][0]
+    long_line = goal_fit([w["tee-white"], w["trousers-black"], w["boots-chelsea"]], ["long_lines"])
+    broken = goal_fit([w["tee-white"], w["trousers-black"], w["sneakers-white"]], ["long_lines"])
+    assert long_line["penalty"] == 0 and "one long, sleek line" in long_line["reasons"][0]
     assert broken["penalty"] == profile.NUDGE
 
-    assert "balances your shoulders" in goal_fit([w["tee-white"], w["skirt-maxi"]], ["balance_shoulders"])["reasons"][0]
-    assert "draws the eye up" in goal_fit([w["tee-white"], w["trousers-black"]], ["balance_hips"])["reasons"][0]
-    for item in w.values():  # no body-type labels anywhere in the reasons
-        r = goal_fit([item], list(profile.GOALS))
-        assert not r or not any(x in " ".join(r["reasons"]) for x in ("pear", "apple", "hourglass", "flaw", "hide your"))
+    assert "lovely movement" in goal_fit([w["tee-white"], w["skirt-maxi"]], ["flowy_bottoms"])["reasons"][0]
+    assert "spotlight up top" in goal_fit([w["tee-white"], w["trousers-black"]], ["statement_tops"])["reasons"][0]
+    # Every reason is about the clothes looking good, never about the body or correcting it.
+    tops = [i for i in w.values() if i["id"].startswith(("tee", "top", "sweater", "hoodie", "dress"))]
+    bottoms = [i for i in w.values() if i["id"].startswith(("jeans", "trousers", "skirt"))]
+    shoes = [w["boots-chelsea"], w["sneakers-white"]]
+    banned = ("hip", "shoulder", "leg", "waist", "body", "balanc", "hide", "flatter", "slim", "minimi", "fix",
+              "pear", "apple", "hourglass", "short", "wide", "petite")
+    for t in tops:
+        for b in bottoms:
+            for s in shoes:
+                for reason in (goal_fit([t, b, s], list(profile.GOALS)) or {"reasons": []})["reasons"]:
+                    assert not any(x in reason.lower().replace(t["name"].lower(), "").replace(b["name"].lower(), "")
+                                   .replace(s["name"].lower(), "") for x in banned), reason
 
 
 def test_goals_steer_outfits_and_add_a_belt_to_a_dress(session):
-    profile.set_profile(session, goals=["define_waist"])
+    profile.set_profile(session, goals=["waist_defining"])
     r = build(session, occasion="date", must_include=["dress-knit"])
     slots = [i["slot"] for i in r["options"][0]["items"]]
-    assert "belt" in slots and r["your_goals"]["goals"] == ["define_waist"]
-    assert any("waist" in reason for reason in r["options"][0]["your_goals"])
+    assert "belt" in slots and r["your_goals"]["goals"] == ["waist_defining"]
+    assert any("lovely shape" in reason for reason in r["options"][0]["your_goals"])
     assert "error" in profile.set_profile(session, goals=["look_thinner"])
+    assert profile.set_profile(session, goals=["define_waist"])["goals"] == ["waist_defining"]  # old saved name
     # The chat tool adds to the goals already saved.
-    j = json.loads(run_tool("set_about_me", {"goals": ["lengthen_legs"]}, session))
-    assert j["goals"] == ["define_waist", "lengthen_legs"]
+    j = json.loads(run_tool("set_about_me", {"goals": ["long_lines"]}, session))
+    assert j["goals"] == ["waist_defining", "long_lines"]
 
 
 def test_proportions_suggestions_and_endpoint(monkeypatch):
     assert profile.suggest_goals({"waist": "straight", "shoulders_vs_hips": "hips_wider"}, 1.2) == \
-        ["define_waist", "lengthen_legs", "balance_hips"]
+        ["waist_defining", "long_lines", "statement_tops"]
     assert profile.suggest_goals({"waist": "unknown", "shoulders_vs_hips": "unknown"}, 1.45) == []
 
     sid = client.get("/wardrobe").json()["session_id"]
@@ -164,9 +174,9 @@ def test_proportions_suggestions_and_endpoint(monkeypatch):
 
     def fake(photo, mime, leg_ratio=None):
         seen.update(photo=photo, leg_ratio=leg_ratio)
-        return {"suggested_goals": ["lengthen_legs"], "confidence": "low"}
+        return {"suggested_goals": ["long_lines"], "confidence": "low"}
 
     monkeypatch.setattr(app_module, "read_proportions", fake)
     r = client.post("/profile/proportions", json={"session_id": sid, "leg_ratio": 1.25}).json()
-    assert r["suggested_goals"] == ["lengthen_legs"] and seen == {"photo": b"jpeg", "leg_ratio": 1.25}
+    assert r["suggested_goals"] == ["long_lines"] and seen == {"photo": b"jpeg", "leg_ratio": 1.25}
     assert s.profile.get("goals") is None  # suggestions aren't saved until the user presses Save

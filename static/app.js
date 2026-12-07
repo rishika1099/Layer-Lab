@@ -1843,13 +1843,8 @@ async function measureLegRatio(url) {
     }
 }
 
-const SHAPE_WORDS = {
-    shoulders_wider: "shoulders read a little wider than hips", about_even: "shoulders and hips read about even",
-    hips_wider: "hips read a little wider than shoulders", defined: "waist reads defined", straight: "waist reads fairly straight",
-    longer: "legs read long for your height", average: "legs read about average for your height", shorter: "legs read a little short for your height",
-};
-const GOAL_WORDS = { define_waist: "Define my waist", lengthen_legs: "Make my legs look longer",
-    balance_shoulders: "Balance my shoulders", balance_hips: "Balance my hips" };
+const GOAL_WORDS = { waist_defining: "waist-defining looks", long_lines: "long, sleek lines",
+    flowy_bottoms: "flowy skirts and wide-leg pants", statement_tops: "eye-catching tops" };
 
 function readAbout() {
     const f = aboutForm();
@@ -1911,20 +1906,19 @@ $("#about-proportions").addEventListener("click", async (e) => {
     const btn = e.currentTarget, box = $("#about-shape"), text = $("#about-shape-text");
     btn.disabled = true;
     box.hidden = false;
-    text.textContent = "Measuring your photo...";
+    text.textContent = "Looking at your photo...";
     try {
         const legRatio = await measureLegRatio(photoUrl(personPhotoId));
         const res = await fetch("/profile/proportions", { method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ session_id: sessionId, leg_ratio: legRatio }) });
         const r = await res.json();
         if (!res.ok) throw new Error(r.detail || "The photo read didn't work this time.");
-        const read = [r.shoulders_vs_hips, r.waist, r.legs].filter((k) => SHAPE_WORDS[k]).map((k) => SHAPE_WORDS[k]);
         if (r.suggested_goals.length) setGoals([...new Set([...aboutForm().querySelectorAll('input[name="goals"]:checked')].map((i) => i.value).concat(r.suggested_goals))]);
-        text.textContent = !read.length
-            ? "Couldn't read this photo well (clothes, pose or angle). Pick what you want yourself."
-            : `Rough read: ${read.join("; ")}. ${r.suggested_goals.length
-                ? `Ticked as suggestions: ${r.suggested_goals.map((g) => GOAL_WORDS[g]).join(", ")}. Untick anything you don't want.`
-                : "Nothing stands out to suggest, so pick what you like."}`;
+        const looks = r.suggested_goals.map((g) => GOAL_WORDS[g]);
+        const list = looks.length > 1 ? `${looks.slice(0, -1).join(", ")} and ${looks.at(-1)}` : looks[0];
+        text.textContent = looks.length
+            ? `These would look great on you: ${list}. They're ticked for you; untick anything you don't love.`
+            : "Honestly, all of these would suit you. Pick whichever you love.";
     } catch (err) {
         text.textContent = err.message;
     } finally {

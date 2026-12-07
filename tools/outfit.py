@@ -400,8 +400,8 @@ def build_outfit(session, occasion: str = "class", must_include: list[str] | Non
                                          "the weather, occasion and vibe come first."}
     if profile.get("goals"):
         result["your_goals"] = {"goals": profile["goals"],
-                                "note": "The user's own styling goals from About you, a soft nudge. Mention at most "
-                                        "one your_goals reason, phrased as what the outfit does; never comment on "
+                                "note": "Looks the user loves, from About you: a soft nudge. Mention at most one "
+                                        "your_goals reason, warmly, as why it looks good on them; never describe "
                                         "their body."}
     if plan_mismatch:
         result["warning"] = plan_mismatch

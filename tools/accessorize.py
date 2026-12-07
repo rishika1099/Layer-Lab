@@ -91,7 +91,7 @@ def finish_look(outfit: list[dict], pool: list[dict], occasion: str, vibe: str |
     # Belt, matched to the shoes
     bottom = next((i for i in outfit if slot(i) == "bottom"), None)
     # Someone who wants a defined waist gets a belt with a dress or skirt too.
-    waist = "define_waist" in (goals or []) and (bottom is None or bottom["garment_type"] in SKIRTS)
+    waist = "waist_defining" in (goals or []) and (bottom is None or bottom["garment_type"] in SKIRTS)
     if (bottom and bottom["garment_type"] in BELTED or waist) and not any(slot(i) == "belt" for i in added):
         shoes = next((i for i in outfit if slot(i) == "shoes"), None)
         belts = [i for i in pool if slot(i) == "belt"]
