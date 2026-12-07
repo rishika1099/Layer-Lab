@@ -30,6 +30,8 @@ let personPhotoId = null;
 const photoUrl = (id) => `/image/${encodeURIComponent(sessionId)}/${encodeURIComponent(id)}`;
 
 const LOADING = ["Checking the forecast", "Working out warmth", "Going through your closet", "Layering it up"];
+const LOADING_PAIR = ["Pulling out the piece", "Trying it with everything", "Checking colors and shapes", "Picking the look"];
+const LOADING_SHOP = ["Searching the shops", "Checking prices", "Matching it to your closet", "Sorting the best ones"];
 const LOADING_TRYON = ["Getting your photo", "Dressing you in the outfit", "Painting the preview", "Almost there"];
 const PHRASES = ["walk to class.", "bus stop at 6pm.", "three-hour lecture.", "first snow.", "subway platform.", "8am interview."];
 
@@ -457,6 +459,20 @@ function closetCell(item, selectedIds) {
         undo.addEventListener("click", (e) => { e.stopPropagation(); unlaundry(item); });
         cell.appendChild(undo);
     }
+
+    // Ask the agent what goes with this piece.
+    const pair = document.createElement("button");
+    pair.type = "button";
+    pair.className = "pair-btn";
+    pair.title = `What goes with ${item.name}?`;
+    pair.setAttribute("aria-label", `What goes with ${item.name}?`);
+    pair.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg><span>Pair</span>`;
+    pair.addEventListener("click", (e) => {
+        e.stopPropagation();
+        document.querySelector(".chat")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+        sendMessage(`What goes well with my ${item.name}?`);
+    });
+    cell.appendChild(pair);
 
     if (item.user_added) {
         const rm = document.createElement("button");
@@ -1007,10 +1023,20 @@ function addAssistantMessage(response, toolCalls) {
             console.warn("Layer Lab: skipped a try-on preview:", e.message);
         }
     }
+    for (const call of toolCalls) {
+        try {
+            if (call.name === "pair_with") div.appendChild(pairCard(JSON.parse(call.result)));
+            if (call.name === "shop_for") div.appendChild(shopCards(JSON.parse(call.result)));
+        } catch (e) {
+            console.warn(`Layer Lab: skipped the ${call.name} card:`, e.message);
+        }
+    }
     messagesEl.appendChild(div);
 
     if (A) {
         try {
+            safeAnimate(div.querySelectorAll(".shop-card, .look-row figure"), { opacity: { from: 0 }, translateY: { from: 14 },
+                duration: 550, delay: A.stagger(80, { start: 300 }), ease: "outQuad" });
             safeAnimate(div.querySelectorAll(".tools details"), { opacity: { from: 0 }, scale: { from: 0.7 }, duration: 500,
                 delay: A.stagger(70), ease: "outBack(1.8)" });
             const words = [...splitWords(content)];
@@ -1021,6 +1047,51 @@ function addAssistantMessage(response, toolCalls) {
             console.warn("Layer Lab: skipped the message entrance animation:", e.message);
         }
     }
+}
+
+// The complete look pair_with built, as a row of closet photos.
+function pairCard(result) {
+    const wrap = document.createElement("div");
+    if (!result.best_look_ids?.length) return wrap;
+    const byId = Object.fromEntries(closetItems.map((i) => [i.id, i]));
+    const pieces = result.best_look_ids.map((id) => byId[id]).filter(Boolean);
+    if (pieces.length < 2) return wrap;
+    wrap.className = "look-strip";
+    wrap.innerHTML = `<p class="look-head"><span>The look</span>${result.best_look_score != null
+        ? `<b>${result.best_look_score}/10</b>` : ""}</p>
+        <div class="look-row">${pieces.map((p) => `<figure>${p.photo_url
+            ? `<img src="${p.photo_url}" alt="" loading="lazy">`
+            : `<span class="look-swatch" style="background:${p.color || "#ccc"}">${garmentSvg(p)}</span>`}
+            <figcaption>${escapeHtml(p.name)}</figcaption></figure>`).join("")}</div>`;
+    return wrap;
+}
+
+// Products shop_for found, as cards that open a shopping search for the exact product.
+function shopCards(result) {
+    const wrap = document.createElement("div");
+    const products = result.products || [];
+    if (!products.length) return wrap;
+    wrap.className = "shop";
+    const limits = [result.budget_max ? `under $${result.budget_max}` : "", result.size ? `size ${escapeHtml(result.size)}` : ""]
+        .filter(Boolean).join(" · ");
+    wrap.innerHTML = `<p class="look-head"><span>To buy${limits ? ` · ${limits}` : ""}</span></p>
+        <div class="shop-row">${products.map((p) => {
+            const ok = safeHttps(p.link);
+            return `<a class="shop-card" ${ok ? `href="${escapeHtml(p.link)}" target="_blank" rel="noopener noreferrer"` : ""}>
+                <span class="shop-swatch" style="background:${/^#[0-9a-f]{6}$/i.test(p.color) ? p.color : "#999"}"></span>
+                <span class="shop-brand">${escapeHtml(p.brand || p.store)}</span>
+                <span class="shop-name">${escapeHtml(p.name)}</span>
+                <span class="shop-meta"><b>$${Number(p.price_usd).toFixed(2)}</b>${p.store ? ` at ${escapeHtml(p.store)}` : ""}</span>
+                ${p.score != null ? `<span class="shop-score">${p.score}/10 with your pieces</span>` : ""}
+                <span class="shop-go">Find it <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
+            </a>`;
+        }).join("")}</div>
+        <p class="shop-note">From a live web search: prices and stock change, so check your size on the store page.</p>`;
+    return wrap;
+}
+
+function safeHttps(url) {
+    try { return new URL(url).protocol === "https:"; } catch (e) { return false; }
 }
 
 async function sendMessage(text) {
@@ -1044,7 +1115,9 @@ async function sendMessage(text) {
     const loading = document.createElement("div");
     loading.className = "shimmer";
     let tick = 0;
-    const steps = /\b(show me|on me|try (it|this|that)? ?on|wearing|look on)\b/i.test(text) ? LOADING_TRYON : LOADING;
+    const steps = /\b(show me|on me|try (it|this|that)? ?on|wearing|look on)\b/i.test(text) ? LOADING_TRYON
+        : /\b(buy|shop|budget|purchase|find me|under \$?\d)/i.test(text) ? LOADING_SHOP
+        : /\b(goes? (well )?with|pair|style)\b/i.test(text) ? LOADING_PAIR : LOADING;
     loading.textContent = `${steps[0]}...`;
     const timer = setInterval(() => { loading.textContent = `${steps[Math.min(++tick, steps.length - 1)]}...`; }, steps === LOADING_TRYON ? 3500 : 1800);
     messagesEl.appendChild(loading);

@@ -40,6 +40,8 @@ Due **Wed Oct 7, 11:59pm**. Team: Rishika (rishika1099), Shreya (shreyashetty2),
 | Deploy to Cloud Run | done |
 | Comfort feedback ("I was freezing") adjusts future plans | done |
 | Try-on image (Gemini image model on Vertex AI), with a sample person for testing | done |
+| What goes with this piece (`pair_with`), Pair button on closet cards | done |
+| Shop for pieces that go with your clothes, within budget and size (`shop_for`) | done |
 | Launch video with /brag | last day (Kshamaa) |
 
 ## Who owns what
@@ -50,6 +52,7 @@ Each person owns one **original tool** (the course requires one per team member)
 - Deploy to Cloud Run with continuous deploy and Columbia-only IAP, early, so every push is tested live.
 - Frontend: bedroom-window intro, live weather sky, glass panels, anime.js motion, closet sections, swipe-to-laundry, 3D layer view, mobile layout.
 - Photo scanning (`scan_garment`) and onboarding, the demo closet and its photos.
+- `pair_with` and `shop_for` (`tools/shopping.py`): what goes with a piece, and what to buy within budget and size.
 - Bonus: `record_comfort_feedback` (adjusts `session.comfort_offset`), `try_on_outfit` (`tools/tryon.py`).
 - Final: `submission.json` with everyone's UNI, README sample queries tested on the deployed URL.
 

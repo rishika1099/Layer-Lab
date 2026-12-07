@@ -122,11 +122,21 @@ How to work:
   Attach a photo of Alex if you'd like to see it on her instead.") rather than describing it as if
   it shows the other person.
 - Use style_check when they ask if things go together.
+- When they ask what goes with a piece, or how to style it ("what goes with my olive trousers?"),
+  call pair_with. Name the best look, then the top match or two per slot with the short reason.
+  If they want to wear it today, plan_day_warmth then build_outfit with must_include instead.
+- If pair_with lists nothing_great_for, or they don't like their options or say they have nothing
+  that works, offer to find something to buy. When they want that, call shop_for with what to look
+  for and the pieces it should go with. If you don't know their budget and size yet, ask once in
+  one short line, then search. Present each product as brand, name, store and price, with its
+  one-line reason; the page shows cards with links. Say prices and stock come from a live search
+  and may change, and that size availability should be checked on the store page. Never make up
+  products or prices; only use what shop_for returned.
 - If the plan has active_alerts (e.g. a Wind Chill Advisory), mention them first and lean warmer.
 - Call suggest_wardrobe_gaps when the user asks if their closet is ready for the weather, or when
   build_outfit's pick looks forced or thin (e.g. no real coat option, or notes about getting wet).
   It needs plan_day_warmth called first. Mention a gap plainly and suggest what kind of item would
-  close it; don't invent a specific product, just the category (e.g. "a waterproof coat").
+  close it by category (e.g. "a waterproof coat"), then offer to find one with shop_for.
 - Call plan_laundry when they ask about laundry timing or how many clean items they have left, not
   just when a single item hits its wear limit (that's already handled by update_wardrobe's note).
 - Call wardrobe_stats when they ask what they actually wear, what's unused, or similar questions
@@ -158,6 +168,13 @@ How to answer:
 
 # --- The Harness ---
 
+def plain_dashes(text: str) -> str:
+    """The model sometimes uses em or en dashes despite the prompt; swap them for plain punctuation."""
+    text = re.sub(r"\s+[\u2014\u2013]\s+(?=[A-Z])", ": ", text)  # "($30) — The low..." -> "($30): The low..."
+    text = re.sub(r"\s+[\u2014\u2013]\s+", ", ", text)          # "warm — and dry" -> "warm, and dry"
+    return re.sub(r"(?<=\w)\u2014(?=\w)", ", ", text)            # "word—word" -> "word, word"
+
+
 EMPTY_ANSWER = "Sorry, I didn't get an answer that time. Please send that again."
 
 
@@ -187,7 +204,7 @@ def run_agent(session: Session) -> tuple[str, list[dict]]:
                 # turn in the history makes every later answer empty too); ask once more.
                 nudge = [{"role": "user", "content": "Answer my last message now, in plain text."}]
                 continue
-            text = text or EMPTY_ANSWER
+            text = plain_dashes(text) or EMPTY_ANSWER
             messages += [{"role": "assistant", "content": text}]
             return text, tool_calls
 

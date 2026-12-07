@@ -58,6 +58,11 @@ CASES = [
      lambda c: "plan_laundry" in names(c)),
     ("What do I actually wear the most? Is anything in my closet basically untouched?",
      lambda c: "wardrobe_stats" in names(c)),
+    ("What goes well with my black tailored trousers?",
+     lambda c: "pair_with" in names(c)),
+    ("Find me ankle boots under $90 in women's size 8 that go with my brown pleated maxi skirt.",
+     lambda c: any(x["name"] == "shop_for" and x["args"].get("budget_max") == 90 and str(x["args"].get("size")) == "8"
+                   for x in c)),
 ]
 
 

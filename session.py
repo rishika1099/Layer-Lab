@@ -25,6 +25,8 @@ class Session:
     last_outfit: list[str] | None = None  # item ids of the most recent build_outfit pick
     person_photo_id: str | None = None  # the user's full-body photo, for try-on
     setup_done: bool = False  # finished "Build your digital closet" (or chose the demo closet)
+    last_pair: dict | None = None  # most recent pair_with piece, so shop_for knows what to match
+    shopping: dict = field(default_factory=dict)  # budget_max, size, department, once the user gives them
     previews: list[str] = field(default_factory=list)  # ids of try-on images, oldest first
     recent_picks: dict[tuple[str, str], list[str]] = field(default_factory=dict)  # (for_whom or
     # "me", day) -> that build_outfit call's top pick's item ids. Lets build_outfit automatically

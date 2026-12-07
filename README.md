@@ -23,6 +23,13 @@ closet tracks partial laundry per unit, not the whole item at once. Plan more th
 conversation and "Your layers" stacks every day (and person) side by side, each tagged with who
 it's for and which day.
 
+**What goes with this?** Every closet card has a **Pair** button (or just ask "what goes with my
+olive trousers?"). Layer Lab ranks your other clean pieces by the same style rules it uses for
+outfits and shows the best complete look as photos. If nothing in your closet works, or you don't
+like any of it, ask it to find something to buy: it runs a live web search for real pieces within
+your **budget and size**, scores each one against the clothes it has to go with, and shows them as
+cards with price, store and a link.
+
 **How to use it:** the intro shows today's real sky through a bedroom window. "Build my closet" takes
 you to Step 1: drop in photos of your clothes (and their care labels); each photo is scanned by Gemini
 vision, you check the details, and the checklist shows when you have a shirt, bottoms, a coat and shoes
@@ -37,7 +44,7 @@ IEOR 4570 Project 1. Team: Rishika, Shreya, Kshamaa.
   warmth model (`plan_day_warmth`, clo math, indoor vs outdoor, NYC heat-law temperatures); the
   outfit builder's ranking (warmth, rain, wind, occasion, variety across the three options);
   forecast and weather-alert tools; comfort feedback; photo scanning (`scan_garment`) and
-  onboarding; `try_on_outfit` and the sample model; **the whole frontend**: the bedroom-window
+  onboarding; `try_on_outfit` and the sample model; `pair_with` and `shop_for`; **the whole frontend**: the bedroom-window
   intro, live weather sky, glass panels, anime.js motion, closet sections with swipe-to-laundry,
   the 3D layer view, mobile layout; the 56-piece demo closet and its photos; Cloud Run deploy with
   continuous deploy and IAP; tests, evals and the architecture diagram.
@@ -55,7 +62,7 @@ IEOR 4570 Project 1. Team: Rishika, Shreya, Kshamaa.
 
 ## Sample queries
 
-A demo closet of 56 pieces is loaded in every new session, so all seven of these work without
+A demo closet of 56 pieces is loaded in every new session, so all nine of these work without
 uploading anything. Each piece has an AI-generated product-style photo (an illustration of the
 demo data, not a real product), and the closet is grouped into sections: tops, knits and layers,
 coats and jackets, bottoms, dresses, shoes, extras. The expected tool calls under each query are
@@ -80,6 +87,10 @@ shows the same calls, with names/args/results, above every answer.
    Expected: `plan_laundry`.
 7. `What do I actually wear the most? Is anything in my closet basically untouched?`
    Expected: `wardrobe_stats`.
+8. `What goes well with my black tailored trousers?`
+   Expected: `pair_with`. The answer shows the best look as a row of closet photos.
+9. `I don't love those shoes. Find me ankle boots under $90 in women's size 8 that go with my brown pleated maxi skirt.`
+   Expected: `shop_for` (budget 90, size 8). The answer shows product cards from a live web search.
 
 ## Tools
 
@@ -95,6 +106,8 @@ shows the same calls, with names/args/results, above every answer.
 | `scan_garment` | Rishika (reviewed and tested by Shreya) | Adds clothes from a photo with Gemini vision, reading the care label for the exact fiber mix; every field is validated against fixed lists. Sample photos: `data/demo_photos/` |
 | `style_check` | Kshamaa | Scores whether an outfit goes together: color, shape, pattern, occasion |
 | `try_on_outfit` | Rishika | Shows the user wearing the outfit: one generated image from their photo, their garment photos and the outfit list (Gemini image model on Vertex AI) |
+| `pair_with` | Rishika | What goes with one piece (from the closet, or one you're thinking of buying): ranks the other clean pieces per slot by `style_score`, builds the best complete look around it, and flags slots where nothing in the closet goes well |
+| `shop_for` | Rishika | Real pieces to buy that go with your clothes, within budget and size: Gemini with Google Search finds candidates, then each is checked (price, type, color) and ranked by `style_score` against your pieces. Links open a shopping search for the exact product, since URLs a model writes out aren't reliable. Budget, size and department are remembered for the session |
 | `suggest_wardrobe_gaps` | Shreya | Flags closet coverage gaps against the current plan: a missing waterproof or windproof coat, no shoes at all, or not enough warmth available even stacking every layer. Reasons about what's missing, not just what to pick |
 | `plan_laundry` | Shreya | How many clean units are left in each clothing category and which are running low, so laundry happens before something actually runs out, not after |
 | `wardrobe_stats` | Shreya | Lifetime wear counts: the most-worn items and ones never worn once, tracked separately from the current wash cycle's wear count |
